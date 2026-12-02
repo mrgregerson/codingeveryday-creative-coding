@@ -1,0 +1,31 @@
+name: Studio build and Phaser smoke test
+on:
+  push:
+    branches: [studio-webapp-v04]
+    paths: ['studio/**', '.github/workflows/studio-ci.yml']
+  pull_request:
+    paths: ['studio/**', '.github/workflows/studio-ci.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.52.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python qa/test_hosted_real_phaser.py
