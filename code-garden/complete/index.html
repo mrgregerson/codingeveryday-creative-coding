@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Code Garden</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<main>
+  <h1>Code Garden</h1>
+  <p>Grow your garden by typing each word. No timer.</p>
+  <p id="prompt" class="prompt">Type: cat</p>
+  <form id="practice">
+    <label for="wordInput">Type the practice word</label>
+    <input id="wordInput" autocomplete="off" spellcheck="false" autocapitalize="off">
+    <button id="checkButton" type="submit">Check</button>
+  </form>
+  <p id="feedback" role="status" aria-live="polite">Take your time.</p>
+  <p id="growth">Growth: 0 / 3</p>
+  <div id="plant" aria-hidden="true" class="plant">🟤</div>
+  <button id="restartButton" type="button">Restart</button>
+</main>
+<script src="script.js"></script>
+</body></html>

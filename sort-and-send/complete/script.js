@@ -1,0 +1,8 @@
+// Each word has an explicit destination. Change both together for your own topic.
+const packets=[{word:'cat',route:'A'},{word:'sun',route:'B'},{word:'dog',route:'A'},{word:'moon',route:'B'},{word:'bird',route:'A'},{word:'star',route:'B'}];
+let index=0,delivered=0,resolved=false;const $=id=>document.getElementById(id);
+function render(){const finished=index>=packets.length;$('stats').textContent=`Delivered: ${delivered} / ${packets.length}`;$('prompt').textContent=finished?'All packets delivered!':packets[index].word;$('a').disabled=finished||resolved;$('b').disabled=finished||resolved;$('next').disabled=finished||!resolved;$('packet').setAttribute('transform','translate(40 105)');}
+function choose(route){if(resolved||index>=packets.length)return;if(route!==packets[index].route){$('feedback').textContent='Try again. A = Animals; B = Sky.';return;}delivered++;resolved=true;render();$('packet').setAttribute('transform',route==='A'?'translate(305 45)':'translate(305 165)');$('feedback').textContent='Correct! Delivered to '+route+'.';$('next').focus();}
+function next(){if(!resolved)return;index++;resolved=false;render();$('feedback').textContent=index>=packets.length?'Round complete!':'Choose a destination.';if(index<packets.length)$('a').focus();else $('restart').focus();}
+function restart(){index=0;delivered=0;resolved=false;render();$('feedback').textContent='Choose a destination.';$('a').focus();}
+$('a').addEventListener('click',()=>choose('A'));$('b').addEventListener('click',()=>choose('B'));$('next').addEventListener('click',next);$('restart').addEventListener('click',restart);document.addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toUpperCase();if(k==='A'||k==='B')choose(k);});render();

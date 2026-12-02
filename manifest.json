@@ -1,0 +1,362 @@
+[
+  {
+    "id": 6,
+    "title": "Code Garden",
+    "slug": "code-garden",
+    "variant": "complete",
+    "path": "code-garden/complete/",
+    "source": "creative_coding_pass3/code_garden_web_single.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 6,
+    "title": "Code Garden",
+    "slug": "code-garden",
+    "variant": "starter",
+    "path": "code-garden/starter/",
+    "source": "creative_coding_pass3/code_garden_web_single.html",
+    "notes": "New intentional one-line TODO"
+  },
+  {
+    "id": 7,
+    "title": "Keyboard Climb",
+    "slug": "keyboard-climb",
+    "variant": "complete",
+    "path": "keyboard-climb/complete/",
+    "source": "typequest_minigames_pass1/01_keyboard_climb.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 7,
+    "title": "Keyboard Climb",
+    "slug": "keyboard-climb",
+    "variant": "starter",
+    "path": "keyboard-climb/starter/",
+    "source": "typequest_minigames_pass1/01_keyboard_climb_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 8,
+    "title": "Balloon Drift",
+    "slug": "balloon-drift",
+    "variant": "complete",
+    "path": "balloon-drift/complete/",
+    "source": "typequest_minigames_pass1/02_balloon_drift.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 8,
+    "title": "Balloon Drift",
+    "slug": "balloon-drift",
+    "variant": "starter",
+    "path": "balloon-drift/starter/",
+    "source": "typequest_minigames_pass1/02_balloon_drift_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 9,
+    "title": "Meteor Shield",
+    "slug": "meteor-shield",
+    "variant": "complete",
+    "path": "meteor-shield/complete/",
+    "source": "typequest_minigames_pass1/03_meteor_shield.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 9,
+    "title": "Meteor Shield",
+    "slug": "meteor-shield",
+    "variant": "starter",
+    "path": "meteor-shield/starter/",
+    "source": "typequest_minigames_pass1/03_meteor_shield_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 10,
+    "title": "Sort & Send",
+    "slug": "sort-and-send",
+    "variant": "complete",
+    "path": "sort-and-send/complete/",
+    "source": "typequest_minigames_pass2/04_circuit_packet_route.html",
+    "notes": "Renamed display title"
+  },
+  {
+    "id": 10,
+    "title": "Sort & Send",
+    "slug": "sort-and-send",
+    "variant": "starter",
+    "path": "sort-and-send/starter/",
+    "source": "typequest_minigames_pass2/04_circuit_packet_route_starter.html",
+    "notes": "Renamed display title"
+  },
+  {
+    "id": 11,
+    "title": "Memory Match",
+    "slug": "memory-match",
+    "variant": "complete",
+    "path": "memory-match/complete/",
+    "source": "typequest_minigames_pass2/05_memory_match.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 11,
+    "title": "Memory Match",
+    "slug": "memory-match",
+    "variant": "starter",
+    "path": "memory-match/starter/",
+    "source": "typequest_minigames_pass2/05_memory_match_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 12,
+    "title": "Character Check",
+    "slug": "character-check",
+    "variant": "complete",
+    "path": "character-check/complete/",
+    "source": "typequest_typing_pass/01_character_check.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 12,
+    "title": "Character Check",
+    "slug": "character-check",
+    "variant": "starter",
+    "path": "character-check/starter/",
+    "source": "typequest_typing_pass/01_character_check_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 13,
+    "title": "Mini Typing Lesson",
+    "slug": "mini-typing-lesson",
+    "variant": "complete",
+    "path": "mini-typing-lesson/complete/",
+    "source": "typequest_typing_pass/02_typing_lesson.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 13,
+    "title": "Mini Typing Lesson",
+    "slug": "mini-typing-lesson",
+    "variant": "starter",
+    "path": "mini-typing-lesson/starter/",
+    "source": "typequest_typing_pass/02_typing_lesson_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 14,
+    "title": "Reusable Learning Application",
+    "slug": "reusable-learning-application",
+    "variant": "complete",
+    "path": "reusable-learning-application/complete/",
+    "source": "typequest_typing_pass/03_lesson_application.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 14,
+    "title": "Reusable Learning Application",
+    "slug": "reusable-learning-application",
+    "variant": "starter",
+    "path": "reusable-learning-application/starter/",
+    "source": "typequest_typing_pass/03_lesson_application_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 15,
+    "title": "Trail Runner",
+    "slug": "trail-runner",
+    "variant": "complete",
+    "path": "trail-runner/complete/",
+    "source": "endless_runner_pass/04_complete_runner.html",
+    "notes": "Default game over; practice optional"
+  },
+  {
+    "id": 15,
+    "title": "Trail Runner",
+    "slug": "trail-runner",
+    "variant": "starter",
+    "path": "trail-runner/starter/",
+    "source": "endless_runner_pass/01_moving_world.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 15,
+    "title": "Trail Runner",
+    "slug": "trail-runner",
+    "variant": "jump-and-gravity",
+    "path": "trail-runner/jump-and-gravity/",
+    "source": "endless_runner_pass/02_jump_and_gravity.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 15,
+    "title": "Trail Runner",
+    "slug": "trail-runner",
+    "variant": "collision-and-score",
+    "path": "trail-runner/collision-and-score/",
+    "source": "endless_runner_pass/03_collision_and_score.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 16,
+    "title": "Interactive Artifact Explorer",
+    "slug": "interactive-artifact-explorer",
+    "variant": "complete",
+    "path": "interactive-artifact-explorer/complete/",
+    "source": "digital_exhibits_pass/01_hotspots.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 16,
+    "title": "Interactive Artifact Explorer",
+    "slug": "interactive-artifact-explorer",
+    "variant": "starter",
+    "path": "interactive-artifact-explorer/starter/",
+    "source": "digital_exhibits_pass/01_hotspots_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 17,
+    "title": "Branching Story",
+    "slug": "branching-story",
+    "variant": "complete",
+    "path": "branching-story/complete/",
+    "source": "digital_exhibits_pass/02_branching_story.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 17,
+    "title": "Branching Story",
+    "slug": "branching-story",
+    "variant": "starter",
+    "path": "branching-story/starter/",
+    "source": "digital_exhibits_pass/02_branching_story_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 18,
+    "title": "Reusable Multilingual Virtual Exhibit",
+    "slug": "multilingual-virtual-exhibit",
+    "variant": "complete",
+    "path": "multilingual-virtual-exhibit/complete/",
+    "source": "digital_exhibits_pass/03_virtual_exhibit.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 18,
+    "title": "Reusable Multilingual Virtual Exhibit",
+    "slug": "multilingual-virtual-exhibit",
+    "variant": "starter",
+    "path": "multilingual-virtual-exhibit/starter/",
+    "source": "digital_exhibits_pass/03_virtual_exhibit_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 19,
+    "title": "Waste Tally",
+    "slug": "waste-tally",
+    "variant": "complete",
+    "path": "waste-tally/complete/",
+    "source": "data_science_pass/01_waste_tally.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 19,
+    "title": "Waste Tally",
+    "slug": "waste-tally",
+    "variant": "starter",
+    "path": "waste-tally/starter/",
+    "source": "data_science_pass/01_waste_tally_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 20,
+    "title": "Investigation Calculator",
+    "slug": "investigation-calculator",
+    "variant": "complete",
+    "path": "investigation-calculator/complete/",
+    "source": "data_science_pass/02_data_investigation.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 20,
+    "title": "Investigation Calculator",
+    "slug": "investigation-calculator",
+    "variant": "starter",
+    "path": "investigation-calculator/starter/",
+    "source": "data_science_pass/02_data_investigation_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 21,
+    "title": "Interactive Waste Dashboard",
+    "slug": "interactive-waste-dashboard",
+    "variant": "complete",
+    "path": "interactive-waste-dashboard/complete/",
+    "source": "data_science_pass/03_waste_dashboard.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 21,
+    "title": "Interactive Waste Dashboard",
+    "slug": "interactive-waste-dashboard",
+    "variant": "starter",
+    "path": "interactive-waste-dashboard/starter/",
+    "source": "data_science_pass/03_waste_dashboard_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 22,
+    "title": "Digital String Art",
+    "slug": "digital-string-art",
+    "variant": "complete",
+    "path": "digital-string-art/complete/",
+    "source": "creative_math_pass/01_digital_string_art.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 22,
+    "title": "Digital String Art",
+    "slug": "digital-string-art",
+    "variant": "starter",
+    "path": "digital-string-art/starter/",
+    "source": "creative_math_pass/01_digital_string_art_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 23,
+    "title": "Probability Lab",
+    "slug": "probability-lab",
+    "variant": "complete",
+    "path": "probability-lab/complete/",
+    "source": "creative_math_pass/02_probability_lab.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 23,
+    "title": "Probability Lab",
+    "slug": "probability-lab",
+    "variant": "starter",
+    "path": "probability-lab/starter/",
+    "source": "creative_math_pass/02_probability_lab_starter.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 24,
+    "title": "Garden Water Budget Simulator",
+    "slug": "garden-water-budget",
+    "variant": "complete",
+    "path": "garden-water-budget/complete/",
+    "source": "creative_math_pass/03_garden_water_simulator.html",
+    "notes": "Existing source, split into files"
+  },
+  {
+    "id": 24,
+    "title": "Garden Water Budget Simulator",
+    "slug": "garden-water-budget",
+    "variant": "starter",
+    "path": "garden-water-budget/starter/",
+    "source": "creative_math_pass/03_garden_water_simulator_starter.html",
+    "notes": "Existing source, split into files"
+  }
+]
