@@ -1,0 +1,16 @@
+import { mkdir, copyFile, readFile, rm, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+const require=createRequire(import.meta.url);
+const phaserHash='e92ddef111ba42e92d316979c732311757093688ea1810591cb7aa2858eba7a7';
+const runtime=await readFile('libs/phaser.min.js').catch(()=>{throw Error('Missing official Phaser 3.90.0 runtime at libs/phaser.min.js. Do not deploy without it.');});
+if(createHash('sha256').update(runtime).digest('hex')!==phaserHash)throw Error('Phaser runtime checksum mismatch.');
+const tsDir=new URL('./node_modules/typescript/',import.meta.url);
+let compiler,license,notices;
+try {if(require('typescript').version!=='5.8.3')throw Error('Compiler version mismatch'); compiler=new URL('lib/typescript.js',tsDir);license=new URL('LICENSE.txt',tsDir);notices=new URL('ThirdPartyNoticeText.txt',tsDir);await stat(compiler);}
+catch(e){if(process.env.STUDIO_USE_LOCAL_COMPILER!=='1')throw e; if(require('./libs/typescript.js').version!=='5.8.3')throw Error('Local TypeScript mismatch');compiler='libs/typescript.js';license='libs/TypeScript-LICENSE.txt';notices='libs/TypeScript-ThirdPartyNotice.txt';}
+await rm('dist',{recursive:true,force:true});await mkdir('dist/libs',{recursive:true});
+for(const f of ['index.html','studio.css','studio.js','lessons.js','phaser-lessons.js','phaser-runtime.js','_headers'])await copyFile(f,'dist/'+f);
+for(const f of ['phaser.min.js','Phaser-LICENSE.txt'])await copyFile('libs/'+f,'dist/libs/'+f);
+await copyFile(compiler,'dist/libs/typescript.js');await copyFile(license,'dist/libs/TypeScript-LICENSE.txt');await copyFile(notices,'dist/libs/TypeScript-ThirdPartyNotice.txt');
+console.log('Studio 0.4 static dist built with verified Phaser and TypeScript 5.8.3.');

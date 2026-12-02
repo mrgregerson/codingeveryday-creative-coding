@@ -1,0 +1,9 @@
+{
+  "name": "codingeveryday-studio",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Guided browser-based creative coding studio",
+  "scripts": { "build": "node build.mjs", "test": "node qa/test_checkpoint_logic.js", "serve": "python -m http.server 8000 --directory dist" },
+  "dependencies": { "typescript": "5.8.3" },
+  "engines": { "node": ">=20" }
+}
