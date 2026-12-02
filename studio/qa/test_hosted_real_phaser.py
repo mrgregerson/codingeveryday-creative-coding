@@ -19,7 +19,7 @@ try:
   page.locator('#smoke').click()
   page.wait_for_function('document.getElementById("status").textContent.includes("game canvas created")',timeout=16000)
   assert page.locator('#code').input_value()==original
-  assert 'Engine test scene created' in page.locator('#console').inner_text()
+  page.wait_for_function('document.getElementById("console").textContent.includes("Engine test scene created")',timeout=16000)
   steps=page.evaluate('STUDIO_PHASER_PROJECT.lessons.map(l=>l.complete["main.ts"])')
   for i,source in enumerate(steps):
    page.locator('#nav button').nth(i).click()
@@ -28,7 +28,6 @@ try:
    page.wait_for_function('document.getElementById("status").textContent.includes("game canvas created")',timeout=16000)
    f=page.frame_locator('iframe')
    f.locator('canvas').wait_for()
-   game=page.locator('iframe').content_frame
    assert f.locator('canvas').count()>=1
    assert 'error:' not in page.locator('#console').inner_text().lower()
    print('Real Phaser checkpoint',i+1,'canvas startup passed')
