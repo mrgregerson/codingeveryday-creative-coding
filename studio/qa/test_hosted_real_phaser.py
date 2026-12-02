@@ -13,6 +13,7 @@ try:
   context=browser.new_context(accept_downloads=True,viewport={'width':1440,'height':900})
   page=context.new_page()
   page.goto('http://127.0.0.1:'+str(server.server_port)+'/',wait_until='load')
+  if page.locator('#runtimePanel summary').count(): page.locator('#runtimePanel summary').click()
   page.locator('#smoke').wait_for()
   page.wait_for_function('!document.getElementById("smoke").disabled',timeout=30000)
   original=page.locator('#code').input_value()
@@ -20,6 +21,7 @@ try:
   page.wait_for_function('document.getElementById("status").textContent.includes("game canvas created")',timeout=16000)
   assert page.locator('#code').input_value()==original
   page.wait_for_function('document.getElementById("console").textContent.includes("Engine test scene created")',timeout=16000)
+  if page.locator('#runtimePanel summary').count(): page.locator('#runtimePanel summary').click()
   steps=page.evaluate('STUDIO_PHASER_PROJECT.lessons.map(l=>l.complete["main.ts"])')
   for i,source in enumerate(steps):
    page.locator('#nav button').nth(i).click()
