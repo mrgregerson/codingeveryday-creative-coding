@@ -358,5 +358,23 @@
     "path": "garden-water-budget/starter/",
     "source": "creative_math_pass/03_garden_water_simulator_starter.html",
     "notes": "Existing source, split into files"
+  },
+  {
+    "id": 25,
+    "title": "Parabolic String Art",
+    "slug": "parabolic-string-art",
+    "variant": "complete",
+    "path": "parabolic-string-art/complete/",
+    "source": "parabolic-string-art/complete/",
+    "notes": "Optional companion to 22; six learning activity presets, axes, print templates and quadratic overlay"
+  },
+  {
+    "id": 25,
+    "title": "Parabolic String Art",
+    "slug": "parabolic-string-art",
+    "variant": "starter",
+    "path": "parabolic-string-art/starter/",
+    "source": "parabolic-string-art/starter/",
+    "notes": "Optional companion starter; intentionally same-order pairing TODO"
   }
 ]

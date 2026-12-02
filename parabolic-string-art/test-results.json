@@ -1,0 +1,12 @@
+[
+  {
+    "variant": "complete",
+    "tests": "all six lesson presets, counts, guide, SVG exports, print interception, reset, responsive widths 320/768/1024; no page errors",
+    "math": "equal-count tangency verified against rendered segments"
+  },
+  {
+    "variant": "starter",
+    "tests": "all six lesson presets, counts, guide, SVG exports, print interception, reset, responsive widths 320/768/1024; no page errors",
+    "math": "intentional same-order TODO verified"
+  }
+]

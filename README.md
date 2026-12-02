@@ -1,6 +1,6 @@
 # CodingEveryday — More Creative Coding web deployment package
 
-December 1, 2026 | 19 teaching projects; 40 variants (19 finished, 19 starter, 2 extra Trail Runner stages).
+December 1, 2026 | 19 core web projects plus one optional companion; 42 variants (20 finished, 20 starter, 2 extra Trail Runner stages). Original preparation and testing notes below describe the initial 40-variant snapshot.
 
 ## Deploy
 Extract the ZIP. Upload the CONTENTS of the codingeveryday_web_deployment folder to a new static web project/repository. Root index.html is a testing directory, not a replacement for the PD hub. Each variant has index.html, style.css, script.js and is self-contained. No build command, runtime dependency, database, API key or npm install is required. In StackBlitz choose a static HTML/JS/CSS project or import a compatible GitHub repository; use GitHub to maintain the files and configure Cloudflare Pages to publish the static root (no framework preset; output root). Confirm actual service setup options in its dashboard. Alternatively use direct upload for a quick hosted trial, but choose Git integration first if you want ongoing repository-linked deployments. Do not expose private guides or student data.
@@ -40,3 +40,8 @@ Original archived files preserved. Deployment copies split inline CSS/JS from th
 - 24 Garden Water Budget Simulator: `garden-water-budget/complete/` and `garden-water-budget/starter/`
 
 Trail Runner additional paths: `trail-runner/jump-and-gravity/` and `trail-runner/collision-and-score/`.
+
+## Parabolic String Art companion release
+- 25 Parabolic String Art: `parabolic-string-art/complete/` and `parabolic-string-art/starter/`.
+- Six learning activities, adjustable axis counts/angles, reverse pairing, connection guide, SVG and ruler template printing, optional quadratic curve overlay. See `parabolic-string-art/README.md` and `parabolic-string-art/test-results.json` for the scoped local test evidence.
+- GitHub-connected Pages host: https://apps.codingeveryday.com/. Public deployment, printer output and school access still need verification for this release.
