@@ -47,3 +47,80 @@
 .studio-switcher span[aria-current="page"]{background:#fff;color:#0b5b92;border-color:#fff}
 .studio-switcher a:focus-visible{outline:3px solid #30d9c4;outline-offset:2px}
 @media(max-width:650px){.studio-header-actions{width:100%;align-items:flex-start}.studio-header .tools{justify-content:flex-start}}
+/* v0.4.2 — screenshot-led collapsible workspace, preserving the existing lesson engine. */
+[hidden]{display:none!important}
+:root{--studio-blue:#0b5b92;--studio-dark:#094a77;--studio-line:#becddd;--studio-bg:#eff4fa}
+body{background:var(--studio-bg);color:#163349}
+.web-studio-header{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px 16px;padding:6px 12px;min-height:49px;line-height:1.2}
+.studio-brand{font-size:17px;white-space:nowrap;font-weight:700}
+.web-studio-header .project-bar{display:flex;flex:1 1 auto;min-width:0;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.web-studio-header .project-bar>button,.web-studio-header .project-bar>details>summary,.web-studio-header .project-choice select{background:transparent;color:#fff;border:1px solid #a9c8dd;border-radius:6px;min-height:32px;padding:6px 12px;font:inherit;line-height:1.2}
+.web-studio-header .project-choice select{max-width:100%;width:12rem}
+.web-studio-header .project-choice option{background:white;color:#163349}
+.web-studio-header .project-bar>button:hover,.web-studio-header .project-bar>details>summary:hover{background:#094a77}
+#web-project-menu{position:relative;margin:0;z-index:500}
+#web-project-menu summary{cursor:pointer;list-style:none}
+#web-project-menu summary::-webkit-details-marker{display:none}
+#web-project-menu:not([open]) .project-actions{display:none}
+.web-studio-header .project-actions{position:absolute;inset:calc(100% + 6px) 0 auto auto;display:grid;gap:6px;min-width:13rem;padding:8px;background:white;color:#163349;border:1px solid #becddd;border-radius:8px;box-shadow:0 3px 12px #16334922}
+.web-studio-header .project-actions button{font:inherit;color:#163349;white-space:nowrap;min-height:30px;padding:5px 9px;border-color:#becddd}
+.web-studio-header .studio-switcher{margin-inline-start:auto}
+.notice{padding:4px 12px;min-height:24px;flex:0 0 auto}
+.web-workspace{display:grid;grid-template-columns:48px minmax(250px,clamp(250px,23vw,370px)) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0;padding:0;min-height:0;height:auto;align-items:stretch;background:var(--studio-bg)}
+.web-workspace.tutorials-collapsed{grid-template-columns:48px minmax(0,1fr)}
+.resource-rail{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:7px 4px;background:#e1eaf5;border:0;border-inline-end:1px solid var(--studio-line)}
+.resource-rail button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;min-width:0;padding:4px 0;color:#094a77;border:1px solid transparent;background:transparent}
+.resource-rail button[aria-expanded=true]{background:#fff;border-color:#a9c8dd}
+.resource-rail button>span:first-child{font-size:20px}
+.rail-label{font-size:10px}
+.web-workspace .lesson{border:0;border-inline-end:1px solid var(--studio-line);border-radius:0;overflow:auto;background:white}
+.web-workspace .learn-label{background:#094a77;color:white;min-height:36px;padding:8px}
+.web-workspace .learn-label #progress{color:#e6f0ff}
+.guided-project-title{font-size:14px;color:#094a77;margin:0 0 9px}
+.lesson-heading nav button.active,.lesson-actions .primary{background:#0b5b92;border-color:#0b5b92}
+.lesson-heading nav{flex-wrap:wrap}
+.work-area{display:flex;min-width:0;min-height:0;flex-direction:column;background:#d8e2ed}
+.work-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:36px;flex:0 0 auto;padding:4px 8px;background:#094a77;color:white}
+.view-switch,.preview-tools,.debug-tabs{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.work-title,.debug-title{font-size:11px;font-weight:700;text-align:center;flex:1;letter-spacing:.06em}
+.work-toolbar button,.preview-toolbar button,.consolehead button{min-height:25px;font-size:12px;line-height:1.2;padding:4px 7px;border-radius:4px;border:1px solid #a9c8dd;background:white;color:#094a77;white-space:nowrap}
+.work-toolbar button{background:#094a77;color:white}
+.work-toolbar button[aria-pressed=true],.preview-toolbar button[aria-pressed=true],.debug-tabs button[aria-pressed=true]{background:#e6f0ff;color:#094a77;border-color:#30a5b3;box-shadow:inset 0 -2px #30d9c4}
+.work-columns{display:grid;grid-template-columns:minmax(110px,145px) minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);flex:1 1 auto;min-width:0;min-height:0;overflow:hidden}
+.web-workspace.files-collapsed .work-columns{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.web-workspace[data-view=code] .work-columns{grid-template-columns:minmax(110px,145px) minmax(0,1fr)}
+.web-workspace.files-collapsed[data-view=code] .work-columns,.web-workspace[data-view=preview] .work-columns{grid-template-columns:minmax(0,1fr)}
+.files-panel{min-width:0;min-height:0;overflow:auto;background:#e5edf7;border-inline-end:1px solid #a9bbca}
+.files-heading{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;font-size:12px;font-weight:700}
+.files-heading button{padding:0 6px;min-height:24px}
+.files-panel .tabs{display:flex;flex-direction:column;gap:3px;background:transparent;padding:4px}
+.files-panel .tabs button{display:block;min-height:30px;width:100%;padding:6px 8px;text-align:left;background:transparent;border:1px solid transparent;border-radius:4px;color:#163349;font-size:12px;overflow-wrap:anywhere}
+.files-panel .tabs button.active{background:white;color:#094a77;border-color:#a9c8dd;box-shadow:inset 3px 0 #0b5b92}
+.file-note{font-size:10px;color:#506578;padding:0 8px}
+.web-workspace .editor{border:0;border-inline-end:1px solid #425766;border-radius:0;min-height:0;min-width:0;overflow:hidden}
+.editor-file-title{padding:5px 8px;background:#26343b;min-height:31px;flex:0 0 auto}
+#active-file{display:inline-block;padding:3px 9px;background:#e6f0ff;color:#094a77;border-radius:4px;font-size:12px}
+.web-workspace .editwrap{height:auto;flex:1 1 0;min-height:120px}
+.web-workspace .editwrap pre,.web-workspace #code{height:100%;min-height:0}
+.web-workspace .preview{display:flex;flex-direction:column;min-width:0;min-height:0;border:0;border-radius:0;overflow:auto;grid-column:auto;background:#f7f9fc}
+.preview-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;background:#e1eaf5;padding:4px 6px;border-bottom:1px solid #a9bbca;flex:0 0 auto}
+.preview-filename{font-size:11px;color:#163349;font-weight:600;margin-inline-end:auto}
+.preview-toolbar .primary{background:#0b5b92;color:#fff}
+.preview-toolbar .auto{font-size:11px;display:flex;align-items:center;gap:2px;white-space:nowrap}
+.preview-tools{margin-inline-start:auto}
+.web-workspace .preview #framehost{display:flex;flex:1 0 200px;min-height:200px;height:auto;margin:0;border-radius:0;background:#dbe5ee;overflow:auto;align-items:stretch;justify-content:center}
+.web-workspace .preview #framehost>iframe{display:block;width:100%;height:100%;min-height:200px;border:0;align-self:stretch;background:#fff}
+.web-workspace .preview.mobile-preview #framehost>iframe{width:min(390px,100%);max-width:390px;flex:0 1 390px;box-shadow:0 0 0 1px #a9bbca}
+#inspect-status{font:12px/1.4 system-ui,sans-serif;margin:0;padding:6px 8px;background:#e6f0ff;color:#163349;overflow-wrap:anywhere}
+.web-workspace .preview-footer{padding:4px 8px;background:#f7f9fc}
+.debug-panel{display:flex;flex:0 1 29%;flex-direction:column;min-height:125px;max-height:45vh;overflow:hidden;border-top:1px solid #3d5056;background:#17252c;color:#dce7e3}
+.debug-panel .consolehead{display:flex;flex-wrap:wrap;gap:6px;flex:0 0 auto;padding:4px 8px;background:#26343b;letter-spacing:0}
+.debug-panel .consolehead button{min-height:23px;padding:3px 7px;font-size:11px}
+.debug-output{flex:1 1 auto;min-height:0;overflow:auto}
+.debug-output pre{font:12px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#b4dfc8;padding:8px 12px;margin:0}
+.debug-empty{font-size:12px;color:#b6ccc4;margin:15px;text-align:center}
+.preview:fullscreen{width:100%;height:100%;background:#f7f9fc}
+.preview:fullscreen #framehost{flex:1 1 auto}
+@media(min-width:1001px){body{height:100dvh;display:flex;flex-direction:column}.web-workspace{flex:1 1 0;min-height:0;overflow:hidden}.work-columns{min-height:0}.web-workspace .preview #framehost{flex:1 1 200px}}
+@media(max-width:1000px){.web-workspace{grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto}.resource-rail{grid-row:1/-1}.web-workspace .lesson{grid-column:2;max-height:45vh;border-bottom:1px solid #becddd}.work-area{grid-column:2;min-height:75vh}.web-workspace.tutorials-collapsed{grid-template-columns:44px minmax(0,1fr)}.work-columns{grid-template-columns:105px minmax(0,1fr);grid-template-rows:minmax(300px,52vh) minmax(300px,60vh);overflow:visible}.web-workspace.files-collapsed .work-columns{grid-template-columns:minmax(0,1fr)}.web-workspace .preview{grid-column:1/-1}.web-workspace[data-view=code] .work-columns{grid-template-rows:minmax(420px,75vh)}.web-workspace[data-view=preview] .work-columns{grid-template-rows:minmax(350px,75vh)}.web-workspace .preview #framehost{min-height:260px}.debug-panel{flex:0 0 200px}}
+@media(max-width:650px){.web-studio-header{padding:5px 8px}.studio-brand{font-size:15px}.web-studio-header .project-bar{flex:1 1 100%;gap:5px;position:relative}.web-studio-header .project-bar>button,.web-studio-header .project-bar>details>summary,.web-studio-header .project-choice select{font-size:12px;padding:5px 7px}.web-studio-header .studio-switcher{margin-inline-start:0}#web-project-menu{position:static}.web-studio-header .project-actions{right:0;max-width:100%}.web-workspace .work-title{display:none}.preview-tools{margin-inline-start:0}.work-columns,.web-workspace[data-view=code] .work-columns{grid-template-columns:90px minmax(0,1fr)}.web-workspace.files-collapsed .work-columns,.web-workspace[data-view=preview] .work-columns{grid-template-columns:minmax(0,1fr)}}
