@@ -734,3 +734,146 @@ dialog::backdrop { background: #16334988; }
 .studio-header .studio-switcher a,.studio-header .studio-switcher span[aria-current="page"]{font-size:13px}
 @media (1024px <= width < 1600px){.studio-header .studio-switcher a,.studio-header .studio-switcher span[aria-current="page"]{font-size:11px;min-height:24px;padding:3px 7px}}
 @media(max-width:650px){.studio-header .studio-switcher{flex:0 0 100%}}
+
+/* Shared App/Game Studio header — keep all project controls together. */
+.studio-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  padding: 6px 12px;
+  min-height: 49px;
+  background: #0b5b92;
+  color: white;
+  border-bottom: 2px solid #30d9c4;
+  font: 14px/1.2 system-ui, sans-serif;
+}
+.studio-header > :is(a,h1) {
+  flex: 0 0 auto;
+  margin: 0;
+  color: white;
+  font: 700 17px/1.2 system-ui, sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.studio-header .project-bar {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+.studio-header #new-project, .studio-header #project-menu {
+  margin-inline-start: 0;
+}
+.studio-header .project-bar > :is(input,button),
+.studio-header .project-bar > details > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid #a9c8dd;
+  border-radius: 6px;
+  background: transparent;
+  color: white;
+  font: inherit;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.studio-header #project-name {
+  display: block;
+  width: 10rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.studio-header #project-menu {
+  position: relative;
+  z-index: 500;
+}
+.studio-header #project-menu > summary { cursor: pointer; list-style: none; }
+.studio-header #project-menu > summary::-webkit-details-marker { display: none; }
+.studio-header #project-menu:not([open]) .project-actions { display: none; }
+.studio-header .project-actions {
+  position: absolute;
+  z-index: 500;
+  inset: calc(100% + .375rem) 0 auto auto;
+  display: grid;
+  gap: .375rem;
+  padding: .5rem;
+  min-width: 13rem;
+  max-width: calc(100vw - 24px);
+  background: white;
+  color: #163349;
+  border: 1px solid #becddd;
+  border-radius: .5rem;
+  box-shadow: 0 3px 12px #16334922;
+}
+.studio-header .project-actions :is(button,select) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  padding: .38rem .65rem;
+  border: 1px solid #becddd;
+  border-radius: .375rem;
+  background: white;
+  color: #163349;
+  font: inherit;
+}
+.studio-header .project-actions button:hover:not(:disabled) { border-color: #0b5b92; }
+.studio-header .project-bar > button:hover:not(:disabled),
+.studio-header .project-bar > details > summary:hover { background: #094a77; }
+.studio-header .project-bar :focus-visible { outline: 2px solid #30d9c4; outline-offset: 2px; }
+.studio-header .studio-switcher {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-inline-start: auto;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  width: auto;
+}
+.studio-header .studio-switcher a,
+.studio-header .studio-switcher span[aria-current="page"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid #a9c8dd;
+  border-radius: 5px;
+  font: 650 13px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.studio-header .studio-switcher a { background: #094a77; color: white; }
+.studio-header .studio-switcher a:hover { background: #e6f0ff; color: #094a77; }
+.studio-header .studio-switcher span[aria-current="page"] { background: white; color: #0b5b92; border-color: white; }
+.studio-header .studio-switcher a:focus-visible { outline: 3px solid #30d9c4; outline-offset: 2px; }
+@media (min-width: 1600px) {
+  .studio-header > :is(a,h1) { min-width: 260px; }
+}
+@media (1024px <= width < 1600px) {
+  .studio-header { min-height: 36px; padding: 4px 8px; gap: 8px; }
+  .studio-header > :is(a,h1) { min-width: 205px; font-size: 13px; }
+  .studio-header .project-bar { gap: 5px; font-size: 12px; }
+  .studio-header .project-bar > :is(input,button),
+  .studio-header .project-bar > details > summary { min-height: 26px; padding: 3px 7px; border-radius: 4px; }
+  .studio-header .studio-switcher a,
+  .studio-header .studio-switcher span[aria-current="page"] { min-height: 26px; padding: 3px 7px; font-size: 11px; }
+}
+@media (max-width: 700px) {
+  .studio-header > :is(a,h1) { white-space: normal; }
+  .studio-header .project-bar { flex: 1 1 100%; gap: 5px; }
+  .studio-header .project-bar > :is(input,button),
+  .studio-header .project-bar > details > summary { min-height: 32px; padding: 5px 8px; font-size: 12px; }
+  .studio-header .studio-switcher { flex: 1 1 100%; margin-inline-start: 0; }
+  .studio-header .project-actions { inset-inline: auto 0; }
+}

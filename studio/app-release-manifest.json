@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/mrgregerson/codingeveryday-app-studio",
-  "commit": "06d8bbbc5246719fedb16958a03e1ec9bc1bcacb",
+  "commit": "c17d384916e3163b53014887a6f3718296be1cc6",
   "source": "dist/",
   "mount": "/app/",
   "files": {
@@ -85,8 +85,8 @@
       "size": 3567
     },
     "src/theme.css": {
-      "sha": "c836bce01bf0139eb237ba79d02fc38bd17ff367",
-      "size": 28614
+      "sha": "ba9889c69f888f2f94267d772de1e10409f2075b",
+      "size": 33134
     },
     "src/toolbox.js": {
       "sha": "fe4335403c64474e1ad599cd13c80bb481b67cea",
