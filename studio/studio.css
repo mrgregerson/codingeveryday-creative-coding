@@ -26,3 +26,24 @@
 .preview-footer #runtimePanel[open]{padding:5px 6px;background:#eef5f0}
 @media(min-width:1001px){.preview{display:flex;flex-direction:column;overflow:auto}.preview #framehost{flex:1 0 180px;min-height:180px}.preview-footer{flex:0 0 auto}}
 @media(max-width:1000px){.preview #framehost{height:clamp(260px,62vh,650px)}}
+
+
+/* CodingEveryday shared Studio header and navigation. Scoped to top bar. */
+.studio-header{background:#0b5b92;border-bottom:2px solid #30d9c4;color:#fff}
+.studio-header small,.studio-header .project-select{color:#e6f0ff}
+.studio-header .project-select select{color:#094a77;border-color:#a9c8dd}
+.studio-header-actions{display:flex;flex-direction:column;align-items:flex-end;gap:7px;min-width:0;max-width:100%}
+.studio-header .tools{justify-content:flex-end}
+.studio-header .tools button{color:#094a77;border-color:#a9c8dd;background:#fff}
+.studio-header .tools button:hover{background:#e6f0ff}
+.studio-header .tools .primary{background:#094a77;color:#fff;border-color:#a9c8dd}
+.studio-header .tools .primary:hover{background:#063858}
+.studio-header .tools :focus-visible,.studio-header select:focus-visible{outline:3px solid #30d9c4;outline-offset:2px}
+.notice{background:#e6f0ff;color:#163349}
+.studio-switcher{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:0;background:transparent;border:0}
+.studio-switcher a,.studio-switcher span[aria-current="page"]{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:5px 10px;border:1px solid #a9c8dd;border-radius:5px;font-size:13px;font-weight:650;line-height:1.2;white-space:nowrap;text-decoration:none}
+.studio-switcher a{background:#094a77;color:#fff}
+.studio-switcher a:hover{background:#e6f0ff;color:#094a77}
+.studio-switcher span[aria-current="page"]{background:#fff;color:#0b5b92;border-color:#fff}
+.studio-switcher a:focus-visible{outline:3px solid #30d9c4;outline-offset:2px}
+@media(max-width:650px){.studio-header-actions{width:100%;align-items:flex-start}.studio-header .tools{justify-content:flex-start}}
