@@ -28,7 +28,7 @@ root.innerHTML = `
         </div>
       </details>
     </div>
-    <nav class="studio-switcher" aria-label="CodingEveryday studios"><a href="https://studio.codingeveryday.com/" target="_blank" rel="noopener noreferrer" title="Open Web Studio in a new tab">Web Studio</a><span aria-current="page">App Studio</span></nav>
+    <nav class="studio-switcher" aria-label="CodingEveryday studios"><a href="https://studio.codingeveryday.com/" target="_blank" rel="noopener noreferrer" title="Open Web Studio in a new tab">Web Studio</a><span aria-current="page">App Studio</span><a href="https://studio.codingeveryday.com/interactive/" target="_blank" rel="noopener noreferrer" title="Open Game Studio in a new tab">Game Studio</a></nav>
   </header>
   <main id="main"></main>
   <footer class="site-footer studio-footer">

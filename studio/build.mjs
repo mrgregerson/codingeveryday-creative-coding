@@ -17,3 +17,8 @@ await copyFile(compiler,'dist/libs/typescript.js');await copyFile(license,'dist/
 console.log('Studio 0.4 static dist built with verified Phaser and TypeScript 5.8.3.');
 
 await publishAppStudio();
+
+// The interactive editor remains on a separate origin during its runtime audit.
+await mkdir('dist/interactive',{recursive:true});
+await copyFile('interactive/index.html','dist/interactive/index.html');
+console.log('Published Game Studio preview entry at dist/interactive/.');
