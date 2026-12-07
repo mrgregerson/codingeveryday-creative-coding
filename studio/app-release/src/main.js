@@ -28,7 +28,7 @@ root.innerHTML = `
         </div>
       </details>
     </div>
-    <nav class="studio-switcher" aria-label="CodingEveryday studios"><a href="https://studio.codingeveryday.com/" target="_blank" rel="noopener noreferrer" title="Open Web Studio in a new tab">Web Studio</a><span aria-current="page">App Studio</span><a href="https://studio.codingeveryday.com/interactive/" target="_blank" rel="noopener noreferrer" title="Open Game Studio in a new tab">Game Studio</a></nav>
+    <nav class="studio-switcher" aria-label="CodingEveryday studios"><a href="https://studio.codingeveryday.com/" title="Open Web Studio">Web Studio</a><span aria-current="page">App Studio</span><a href="https://studio.codingeveryday.com/interactive/" title="Open Game Studio">Game Studio</a></nav>
   </header>
   <main id="main"></main>
   <footer class="site-footer studio-footer">
@@ -115,6 +115,7 @@ function openStudio() {
   const status = text => { get('status').textContent = text; };
   // Start fresh; saved projects are opened only by explicit selection.
   let project = blankProject();
+  let navigationBaseline;
   let screenId = project.startScreen;
   let mode = 'code';
   let toolboxVisible = true;
@@ -234,7 +235,7 @@ function openStudio() {
     } else stop();
   }
 
-  function setProject(next) {
+  function setProject(next, clean = true) {
     project = next;
     screenId = project.startScreen;
     designer.clear();
@@ -243,6 +244,7 @@ function openStudio() {
     editor.load(project.code);
     get('mode').textContent = editor.isBlocks() ? 'Show Text' : 'Show Blocks';
     setMode('code');
+    navigationBaseline = clean ? JSON.stringify(project) : null;
   }
 
   function listSaved() {
@@ -292,12 +294,13 @@ function openStudio() {
   });
   get('project-name').addEventListener('input', event => { project.name = event.target.value; });
   click('new-project', () => { status(''); setProject(blankProject()); });
-  click('example', () => { status(''); setProject(exampleProject(counterCode)); });
+  click('example', () => { status(''); setProject(exampleProject(counterCode), false); });
   click('save', doProjectAction(() => {
     project.code = editor.commit();
     const saved = saveProject(project);
     project.name = saved.name;
     get('project-name').value = saved.name;
+    navigationBaseline = JSON.stringify(project);
     listSaved();
   }, 'Saved in this browser.'));
   get('saved').addEventListener('change', event => {
@@ -318,7 +321,7 @@ function openStudio() {
     const input = get('file');
     const file = input.files[0];
     input.value = '';
-    if (file) setProject(await readProject(file));
+    if (file) setProject(await readProject(file), false);
   }, 'Project imported.'));
   click('about', () => get('info').showModal());
   click('close-about', () => get('info').close());
@@ -328,6 +331,12 @@ function openStudio() {
   get('project-menu').addEventListener('click', event => {
     if (event.target.closest('button')) get('project-menu').open = false;
   });
+  for (const link of root.querySelectorAll('.studio-switcher a')) {
+    link.addEventListener('click', event => {
+      project.code = editor.commit();
+      if (JSON.stringify(project) !== navigationBaseline && !confirm('Leave App Studio? Save or download your project first to keep unsaved changes.')) event.preventDefault();
+    });
+  }
   listSaved();
   setProject(project);
 }

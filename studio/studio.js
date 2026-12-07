@@ -16,7 +16,7 @@ function migrate(s){if(validate(s))return clone(s);if(!isPhaser()&&validIndex(s)
 function recover(){migrationNotice='';const cached=memory.get(projectId);if(validate(cached))return clone(cached);try{const v=JSON.parse(localStorage.getItem(storeKey)||'null');if(validate(v))return v;if(!isPhaser()){const old=JSON.parse(localStorage.getItem(legacyKey)||'null'),m=migrate(old);if(m){migrationNotice='Recovered v0.1 active lesson files into one Canvas project.';return m;}}}catch{}return fresh();}
 state=recover();
 function files(){return state.files;}
-function persist(){memory.set(projectId,clone(state));try{localStorage.setItem(storeKey,JSON.stringify(state));}catch{}}
+function persist(){memory.set(projectId,clone(state));try{localStorage.setItem(storeKey,JSON.stringify(state));return true;}catch{return false;}}
 function status(t){$('status').textContent=t;}
 function log(t){if(logs++>=100)return;const c=$('console');c.textContent+=(c.textContent?'\n':'')+String(t).slice(0,1500);c.parentElement.scrollTop=c.parentElement.scrollHeight;}
 function clear(){logs=0;$('console').textContent='';}
@@ -57,6 +57,7 @@ function setupProject(){
 $('projectSelect').onchange=()=>{const next=profiles.find(p=>p.id===$('projectSelect').value);if(!next||next===project)return;persist();stop();project=next;lessons=project.lessons;keys=project.files;projectId=project.id;storeKey='codingeveryday-studio-prototype-02:'+projectId;state=recover();setupProject();};
 async function loadRuntime(file){const generation=runGeneration;try{$('runtimeStatus').textContent='Checking approved library…';if(file)await runtime.fromFile(file);else await runtime.load();$('runtimeStatus').textContent='Phaser 3.90.0 bytes verified — engine test available.';$('smoke').disabled=false;if(isPhaser()&&runGeneration===generation)run();else if(isPhaser())status('Library verified. Press Run to start your current project.');}catch(e){$('runtimeStatus').textContent=e.message;if(isPhaser()){$('runtimePanel').open=true;status('Hosted library unavailable — retry or use the verified local file.');}}}
 $('loadRuntime').onclick=()=>loadRuntime();$('loadLocal').onclick=()=>$('runtimeFile').click();$('runtimeFile').onchange=()=>{const f=$('runtimeFile').files[0];if(f)loadRuntime(f);$('runtimeFile').value='';};
+document.querySelectorAll('.studio-switcher a').forEach(link=>link.addEventListener('click',event=>{if(!persist()&&!confirm('Browser storage is unavailable. Save source before leaving Web Studio to keep your work. Leave anyway?'))event.preventDefault();}));
 $('code').addEventListener('input',update);for(const ev of ['scroll','click','keyup','select'])$('code').addEventListener(ev,gutter);
 $('code').addEventListener('keydown',e=>{if(e.key==='Escape'){escapeTab=true;return;}if(e.key==='Tab'&&!escapeTab){e.preventDefault();const c=$('code');c.setRangeText('  ',c.selectionStart,c.selectionEnd,'end');update();}escapeTab=false;});
 const palette=['royalblue','skyblue','navy','tomato','red','orange','gold','yellow','seagreen','limegreen','teal','purple','orchid','pink','saddlebrown','white','black','gray'];
