@@ -138,3 +138,10 @@ body{background:var(--studio-bg);color:#163349}
 /* Match the shared Studio secondary toolbar height; retain actionable status feedback. */
 .notice{display:flex;align-items:center;justify-content:flex-start;flex:0 0 40px;height:40px;min-height:40px;max-height:40px;padding:5px 12px;background:#eff4fa;color:#163349;overflow:auto;gap:0;flex-wrap:nowrap}
 .notice #status{min-width:0;max-width:100%;max-height:100%;overflow:auto;overflow-wrap:anywhere;font-size:12px;line-height:1.4}
+/* One file explorer toggle, always reachable on its original edge. */
+.web-workspace.files-collapsed[data-view=split] .work-columns{grid-template-columns:32px minmax(0,1.55fr) minmax(0,1fr)}
+.web-workspace.files-collapsed[data-view=code] .work-columns{grid-template-columns:32px minmax(0,1fr)}
+.web-workspace.files-collapsed .files-heading{justify-content:center;padding:6px 2px}
+.files-heading #collapse-files{flex-shrink:0}
+.web-workspace.files-collapsed .files-heading #collapse-files{width:24px;min-width:24px;padding:0;font-size:16px;line-height:1}
+@media(max-width:1000px){.web-workspace.files-collapsed[data-view=split] .work-columns{grid-template-columns:32px minmax(0,1fr)}}

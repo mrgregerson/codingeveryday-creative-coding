@@ -112,11 +112,13 @@ function syncLayout(){
   $('toggle-tutorials').setAttribute('aria-label',(tutorialsOpen?'Collapse':'Expand')+' guided tutorials');
   $('toggle-tutorials').title=(tutorialsOpen?'Collapse':'Expand')+' guided tutorials';
   workspace.classList.toggle('files-collapsed',!filesOpen||viewMode==='preview');
-  $('file-panel').hidden=!filesOpen||viewMode==='preview';
-  $('toggle-files').hidden=viewMode==='preview';
-  $('toggle-files').setAttribute('aria-expanded',String(filesOpen));
-  $('toggle-files').textContent=filesOpen?'Files ▾':'Files ▸';
-  $('toggle-files').title=(filesOpen?'Collapse':'Expand')+' files';
+  $('file-panel').hidden=viewMode==='preview';
+  $('file-list-content').hidden=!filesOpen;
+  $('files-title').hidden=!filesOpen;
+  $('collapse-files').setAttribute('aria-expanded',String(filesOpen));
+  $('collapse-files').textContent=filesOpen?'‹':'›';
+  $('collapse-files').title=(filesOpen?'Collapse':'Expand')+' files';
+  $('collapse-files').setAttribute('aria-label',$('collapse-files').title);
   $('code-pane').hidden=viewMode==='preview';
   $('preview-pane').hidden=viewMode==='code';
   document.querySelectorAll('[data-view-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.viewMode===viewMode)));
@@ -132,8 +134,7 @@ function debugTab(network){$('debug-console-tab').setAttribute('aria-pressed',St
 function setInspector(enabled){const active=Boolean(enabled&&frame);$('inspect-element').setAttribute('aria-pressed',String(active));$('inspect-status').hidden=!active;$('inspect-status').textContent=active?'Click an HTML element in the preview to inspect its tag, class and size. Click the inspect button again to exit.':'';if(frame)frame.contentWindow?.postMessage({studio:runToken,kind:'inspect-mode',enabled:active},'*');}
 $('toggle-tutorials').onclick=()=>{tutorialsOpen=!tutorialsOpen;syncLayout();};
 $('show-tutorials').onclick=()=>{tutorialsOpen=true;syncLayout();$('web-project-menu').open=false;};
-$('toggle-files').onclick=()=>{filesOpen=!filesOpen;syncLayout();};
-$('collapse-files').onclick=()=>{filesOpen=false;syncLayout();};
+$('collapse-files').onclick=()=>{filesOpen=!filesOpen;syncLayout();};
 document.querySelectorAll('[data-view-mode]').forEach(b=>b.onclick=()=>setView(b.dataset.viewMode));
 $('desktop-view').onclick=()=>{mobilePreview=false;syncLayout();};
 $('mobile-view').onclick=()=>{mobilePreview=true;syncLayout();};

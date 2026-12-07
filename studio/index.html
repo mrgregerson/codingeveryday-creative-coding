@@ -26,9 +26,9 @@
     <button type="button" id="view-code" data-view-mode="code" aria-pressed="false">‹/› Code</button>
     <button type="button" id="view-preview" data-view-mode="preview" aria-pressed="false">◉ Preview</button>
     <button type="button" id="view-split" data-view-mode="split" aria-pressed="true">▥ Split view</button>
-  </div><span class="work-title">WORKSPACE</span><button type="button" id="toggle-files" aria-controls="file-panel" aria-expanded="true" title="Collapse files">Files ▾</button></div>
+  </div><span class="work-title">WORKSPACE</span></div>
   <div class="work-columns">
-  <aside id="file-panel" class="files-panel" aria-label="Project files"><div class="files-heading">Files <button type="button" id="collapse-files" title="Collapse files" aria-label="Collapse files">‹</button></div><div id="tabs" class="tabs" role="group" aria-label="Source files"></div><p id="file-note" class="file-note">Website files</p></aside>
+  <aside id="file-panel" class="files-panel" aria-label="Project files"><div class="files-heading"><span id="files-title">Files</span> <button type="button" id="collapse-files" aria-controls="file-list-content" aria-expanded="true" title="Collapse files" aria-label="Collapse files">‹</button></div><div id="file-list-content"><div id="tabs" class="tabs" role="group" aria-label="Source files"></div><p id="file-note" class="file-note">Website files</p></div></aside>
   <section class="editor panel" id="code-pane" aria-label="Code editor"><div class="editor-file-title"><span id="active-file"></span></div><div class="editwrap"><pre id="gutter" aria-hidden="true"></pre><textarea id="code" aria-label="Edit source code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div><div class="editorfoot"><span id="position"></span><span>Tab indents · Esc then Tab exits editor</span></div></section>
 <section class="preview panel" id="preview-pane" aria-label="Live preview"><div class="preview-toolbar">
   <span class="preview-filename">index.html</span>
