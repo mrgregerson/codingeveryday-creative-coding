@@ -871,7 +871,8 @@ dialog::backdrop { background: #16334988; }
 }
 @media (max-width: 700px) {
   .studio-header > :is(a,h1) { white-space: normal; }
-  .studio-header .project-bar { flex: 1 1 100%; gap: 5px; }
+  .studio-header .project-bar { position: relative; flex: 1 1 100%; gap: 5px; }
+  .studio-header #project-menu { position: static; }
   .studio-header .project-bar > :is(input,button),
   .studio-header .project-bar > details > summary { min-height: 32px; padding: 5px 8px; font-size: 12px; }
   .studio-header .studio-switcher { flex: 1 1 100%; margin-inline-start: 0; }
