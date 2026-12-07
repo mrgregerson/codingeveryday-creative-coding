@@ -239,6 +239,24 @@ function openStudio() {
     } else stop();
   }
 
+  function projectSnapshot() {
+    project.code = editor.commit();
+    return JSON.stringify(project);
+  }
+
+  function hasUnsavedChanges() {
+    try { return projectSnapshot() !== navigationBaseline; }
+    catch { return true; }
+  }
+
+  function replaceProject(next, clean = true) {
+    if (hasUnsavedChanges() && !window.confirm(
+      'Replace the current project with unsaved changes? Save or download it first to keep your work.'
+    )) return false;
+    setProject(next, clean);
+    return true;
+  }
+
   function setProject(next, clean = true) {
     project = next;
     screenId = project.startScreen;
@@ -248,7 +266,7 @@ function openStudio() {
     editor.load(project.code);
     get('mode').textContent = editor.isBlocks() ? 'Show Text' : 'Show Blocks';
     setMode('code');
-    navigationBaseline = clean ? JSON.stringify(project) : null;
+    navigationBaseline = clean ? projectSnapshot() : null;
   }
 
   function listSaved() {
@@ -297,8 +315,12 @@ function openStudio() {
     redraw(event.target.value);
   });
   get('project-name').addEventListener('input', event => { project.name = event.target.value; });
-  click('new-project', () => { status(''); setProject(blankProject()); });
-  click('example', () => { status(''); setProject(exampleProject(counterCode), false); });
+  click('new-project', () => {
+    if (replaceProject(blankProject())) status('New project.');
+  });
+  click('example', () => {
+    if (replaceProject(exampleProject(counterCode), false)) status('Example loaded.');
+  });
   click('save', doProjectAction(() => {
     project.code = editor.commit();
     const saved = saveProject(project);
@@ -309,8 +331,8 @@ function openStudio() {
   }, 'Saved in this browser.'));
   get('saved').addEventListener('change', event => {
     const chosen = savedProjects().find(item => item.id === event.target.value);
-    if (chosen) { status(''); setProject(chosen); }
     event.target.value = '';
+    if (chosen && replaceProject(chosen)) status('Opened ' + chosen.name + '.');
   });
   click('download', doProjectAction(() => {
     project.code = editor.commit();
@@ -321,12 +343,16 @@ function openStudio() {
     return exportApp(project);
   }, 'HTML export downloaded.'));
   click('import', () => get('file').click());
-  get('file').addEventListener('change', doProjectAction(async () => {
+  get('file').addEventListener('change', async () => {
     const input = get('file');
     const file = input.files[0];
     input.value = '';
-    if (file) setProject(await readProject(file), false);
-  }, 'Project imported.'));
+    if (!file) return;
+    try {
+      const next = await readProject(file);
+      if (replaceProject(next, false)) status('Project imported.');
+    } catch (error) { status(error.message); }
+  });
   click('about', () => get('info').showModal());
   click('close-about', () => get('info').close());
   main.querySelectorAll('.workspace-actions button').forEach(button => {
@@ -335,12 +361,14 @@ function openStudio() {
   get('project-menu').addEventListener('click', event => {
     if (event.target.closest('button')) get('project-menu').open = false;
   });
-  for (const link of root.querySelectorAll('.studio-switcher a')) {
-    link.addEventListener('click', event => {
-      project.code = editor.commit();
-      if (JSON.stringify(project) !== navigationBaseline && !confirm('Leave App Studio? Save or download your project first to keep unsaved changes.')) event.preventDefault();
-    });
-  }
+  // One native warning covers refresh, close, Back, and all same-tab links.
+  // Avoid an additional link-click prompt, which would ask twice on navigation.
+  window.addEventListener('beforeunload', event => {
+    if (hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
   listSaved();
   setProject(project);
 }
