@@ -1,0 +1,333 @@
+import { makeDesigner } from './designer.js';
+import { makeDataBrowser } from './data.js';
+import { counterCode, createEditor } from './editor.js';
+import { appEventTypes, blankProject, exampleProject } from './model.js';
+import { applyRuntimeUpdate, makePreview } from './preview.js';
+import { downloadProject, exportApp, readProject, savedProjects, saveProject, workerUrl } from './projects.js';
+import { makeRunner } from './runner.js';
+
+const root = document.querySelector('#app');
+const home = new URL('../', import.meta.url).href;
+root.innerHTML = `
+  <header class="site-header studio-header">
+    <a href="${home}">CodingEveryday App Studio</a>
+    <div class="project-bar">
+      <input id="project-name" aria-label="Project name" maxlength="70">
+      <button id="save">Save</button>
+      <button id="new-project">New project</button>
+      <details id="project-menu">
+        <summary>Project ▾</summary>
+        <div class="project-actions">
+          <select id="saved" aria-label="Open saved project"></select>
+          <button id="import">Import</button>
+          <input id="file" type="file" accept=".json" hidden>
+          <button id="download">Download project</button>
+          <button id="export">Export HTML</button>
+          <button id="example">Click Counter example</button>
+          <button id="about">About</button>
+        </div>
+      </details>
+    </div>
+    <nav class="studio-switcher" aria-label="CodingEveryday studios"><a href="https://studio.codingeveryday.com/" target="_blank" rel="noopener noreferrer" title="Open Web Studio in a new tab">Web Studio</a><span aria-current="page">App Studio</span></nav>
+  </header>
+  <main id="main"></main>
+  <footer class="site-footer studio-footer">
+    <small>© ${new Date().getFullYear()} CodingEveryday</small>
+  </footer>`;
+const main = root.querySelector('main');
+
+openStudio();
+
+function openStudio() {
+  main.className = 'studio';
+  main.innerHTML = `
+    <div class="workspace">
+      <div class="preview-column">
+        <div class="toolbar view-toolbar" role="group" aria-label="Editing mode">
+          <button id="code" class="primary" aria-controls="code-panel" aria-pressed="true">Code</button>
+          <button id="design" aria-controls="design-panel" aria-pressed="false">Design</button>
+          <button id="data" aria-controls="data-panel" aria-pressed="false">Data</button>
+        </div>
+        <section class="preview-pane" aria-label="App preview">
+          <div class="preview-header">
+            <select id="screens" aria-label="Preview screen"></select>
+          </div>
+          <div class="stage-frame"><div id="stage"></div></div>
+          <div class="toolbar">
+            <button id="run" class="primary"><span aria-hidden="true">▶</span> Run</button>
+            <button id="stop" class="primary" hidden>Stop</button>
+          </div>
+        </section>
+        <p id="status" role="status"></p>
+      </div>
+      <section class="workspace-pane" aria-labelledby="workspace-title">
+        <div id="code-panel">
+        <div class="toolbar workspace-toolbar">
+          <div class="toolbox-toolbar" id="toolbox-toolbar">
+            <button id="toolbox-toggle" aria-label="Hide toolbox" aria-controls="editor" aria-expanded="true">‹</button>
+            <span class="toolbox-title">Toolbox</span>
+            <button id="toolbox-help" aria-label="Block availability">?</button>
+          </div>
+          <h1 id="workspace-title">Workspace</h1>
+          <button id="mode">Show Text</button>
+        </div>
+          <div id="editor"><div id="editor-surface"></div></div>
+          <div class="console-panel">
+            <details id="console-details">
+              <summary aria-label="Debug console and commands"><span class="debug-label" aria-hidden="true">Show Debug Commands</span><span>Debug Console</span></summary>
+              <div class="toolbar console-toolbar">
+                <button id="reset">Reset</button>
+                <button id="step">Step</button>
+                <button id="resume" disabled>Continue</button>
+              </div>
+              <pre id="console" aria-live="polite"></pre>
+            </details>
+            <button id="clear-console" aria-label="Clear debug console">Clear</button>
+          </div>
+        </div>
+        <div id="design-panel" class="mode-panel" aria-label="Design workspace" hidden></div>
+        <div id="data-panel" class="mode-panel" aria-label="Data browser" hidden></div>
+      </section>
+      <div class="workspace-actions" role="group" aria-label="Studio information">
+        <button type="button" data-action="about" title="About App Studio" aria-label="About App Studio">i</button>
+      </div>
+    </div>
+    <dialog id="block-info">
+      <h2>Block availability</h2>
+      <p>Drag a block into the workspace, then edit its arguments or choose from a dropdown. Use Show Text to edit the same program as JavaScript.</p>
+      <p>Open Project → Click Counter example to try an event that updates the preview. See the <a href="${home}COMMANDS.md">command compatibility inventory</a> for this build.</p>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <dialog id="info">
+      <h2>About CodingEveryday App Studio</h2>
+      <p>Use the studio without signing in. Save projects in this browser or download a copy to keep.</p>
+      <p>© ${new Date().getFullYear()} CodingEveryday</p>
+      <ul>
+        <li><a href="${home}licenses/Code.org-NOTICE.txt">Code.org attribution</a> and <a href="${home}licenses/Code.org.txt">license</a></li>
+        <li><a href="${home}licenses/Droplet.txt">Droplet license</a></li>
+        <li><a href="${home}licenses/JS-Interpreter.txt">JS-Interpreter license</a></li>
+      </ul>
+      <button id="close-about">Close</button>
+    </dialog>`;
+
+  const get = id => document.getElementById(id);
+  const click = (id, callback) => get(id).addEventListener('click', callback);
+  const status = text => { get('status').textContent = text; };
+  // Start fresh; saved projects are opened only by explicit selection.
+  let project = blankProject();
+  let screenId = project.startScreen;
+  let mode = 'code';
+  let toolboxVisible = true;
+  let live;
+  const screen = () => project.screens.find(page => page.id === screenId);
+  const stage = get('stage');
+  const preview = makePreview(stage, event => runner.event(event), id => designer.select(id),
+    (event, item, node) => designer.move(event, item, node));
+  const designer = makeDesigner({
+    stage, panel: get('design-panel'), project: () => project, screen, redraw, status,
+    insertEvent(id, event) {
+      const original = editor.value().trimEnd();
+      const handler = `onEvent(${JSON.stringify(id)}, ${JSON.stringify(event)}, function(event) {\n  \n});`;
+      project.code = original ? `${original}\n\n${handler}` : handler;
+      setMode('code');
+      editor.load(project.code, editor.isBlocks());
+      get('mode').textContent = editor.isBlocks() ? 'Show Text' : 'Show Blocks';
+    }
+  });
+  const dataBrowser = makeDataBrowser(get('data-panel'), () => project.data, status);
+  const editor = createEditor(get('editor-surface'), {
+    listIds: () => project.screens.flatMap(page => page.elements.map(item => item.id)),
+    listScreens: () => project.screens.map(page => page.id),
+    listCanvases: () => {
+      try {
+        const tree = window.acorn.parse(editor.value(), { ecmaVersion: 5 });
+        const ids = new Set();
+        const visit = node => {
+          if (!node || typeof node !== 'object') return;
+          if (node.type === 'CallExpression' && node.callee.name === 'createCanvas' &&
+              typeof node.arguments[0]?.value === 'string') ids.add(node.arguments[0].value);
+          for (const child of Object.values(node)) visit(child);
+        };
+        visit(tree);
+        return [...ids];
+      } catch {
+        return [];
+      }
+    },
+    listData: () => project.data.tables,
+    eventTypes: appEventTypes,
+    change: code => { project.code = code; },
+    error: status
+  });
+  const runner = makeRunner(workerUrl, {
+    turtle: preview.turtle, write: preview.write, link: preview.link, chart: preview.chart,
+    update({ changes, screen: nextScreen }) {
+      if (!live) return;
+      applyRuntimeUpdate(preview, live, changes, nextScreen);
+      if (nextScreen) get('screens').value = nextScreen;
+    },
+    log({ level, message }) {
+      get('console-details').open = true;
+      get('console').append(document.createTextNode(`${level}: ${message}\n`));
+    },
+    clearLog() { get('console').textContent = ''; },
+    step({ steps }) { status(`Paused after ${steps} steps.`); },
+    idle({ paused }) {
+      get('resume').disabled = !paused;
+      if (paused) status('Paused. Select Step or Continue.');
+    },
+    error(message) {
+      stop();
+      status(message);
+    }
+  });
+
+  function redraw(nextScreen = screenId) {
+    screenId = nextScreen;
+    get('screens').replaceChildren(...project.screens.map(page => new Option(page.id, page.id)));
+    get('screens').value = screenId;
+    preview.render(screen(), { design: mode === 'design', selected: designer.selected() });
+    if (mode === 'design') designer.update();
+  }
+
+  function stop() {
+    runner.stop();
+    preview.reset();
+    live = undefined;
+    designer.enable(mode === 'design');
+    get('screens').disabled = false;
+    get('stop').hidden = true;
+    get('run').hidden = false;
+    get('resume').disabled = true;
+    redraw();
+  }
+
+  function setMode(next) {
+    mode = next;
+    for (const view of ['code', 'design', 'data']) {
+      const active = mode === view;
+      get(view + '-panel').hidden = !active;
+      get(view).classList.toggle('primary', active);
+      get(view).setAttribute('aria-pressed', active);
+    }
+    stop();
+    if (mode === 'code') editor.resize();
+    if (mode === 'data') dataBrowser.render();
+  }
+
+  function run(paused) {
+    project.code = editor.commit();
+    if (paused) setMode('code');
+    else stop();
+    status(paused ? 'Starting debugger…' : 'Running.');
+    get('console').textContent = '';
+    live = structuredClone(project);
+    designer.enable(false);
+    const start = live.screens.find(page => page.id === live.startScreen);
+    get('screens').value = start.id;
+    preview.render(start);
+    if (runner.start(live, paused)) {
+      get('screens').disabled = true;
+      get('stop').hidden = false;
+      get('run').hidden = true;
+      get('resume').disabled = !paused;
+    } else stop();
+  }
+
+  function setProject(next) {
+    project = next;
+    screenId = project.startScreen;
+    designer.clear();
+    dataBrowser.reset();
+    get('project-name').value = project.name;
+    editor.load(project.code);
+    get('mode').textContent = editor.isBlocks() ? 'Show Text' : 'Show Blocks';
+    setMode('code');
+  }
+
+  function listSaved() {
+    get('saved').replaceChildren(new Option('Open saved project', ''),
+      ...savedProjects().map(item => new Option(item.name, item.id)));
+  }
+
+  function doProjectAction(action, success) {
+    return async () => {
+      try {
+        await action();
+        status(success);
+      } catch (error) {
+        status(error.message);
+      }
+    };
+  }
+
+  for (const view of ['code', 'design', 'data']) click(view, () => setMode(view));
+  click('run', () => run(false));
+  click('stop', () => { stop(); status('Stopped.'); });
+  click('reset', () => { stop(); get('console').textContent = ''; status('Preview reset.'); });
+  click('clear-console', () => { get('console').textContent = ''; });
+  click('step', () => {
+    if (get('resume').disabled) run(true);
+    else runner.step();
+  });
+  click('resume', () => { runner.resume(); get('resume').disabled = true; status('Running.'); });
+  click('mode', () => {
+    status('');
+    editor.switchMode(!editor.isBlocks());
+    get('mode').textContent = editor.isBlocks() ? 'Show Text' : 'Show Blocks';
+  });
+  click('toolbox-toggle', () => {
+    if (!editor.setPaletteVisible(!toolboxVisible)) return;
+    toolboxVisible = !toolboxVisible;
+    const toggle = get('toolbox-toggle');
+    toggle.textContent = toolboxVisible ? '‹' : '›';
+    toggle.setAttribute('aria-expanded', String(toolboxVisible));
+    toggle.setAttribute('aria-label', toolboxVisible ? 'Hide toolbox' : 'Show toolbox');
+    get('toolbox-toolbar').classList.toggle('collapsed', !toolboxVisible);
+  });
+  click('toolbox-help', () => get('block-info').showModal());
+  get('screens').addEventListener('change', event => {
+    designer.clear();
+    redraw(event.target.value);
+  });
+  get('project-name').addEventListener('input', event => { project.name = event.target.value; });
+  click('new-project', () => { status(''); setProject(blankProject()); });
+  click('example', () => { status(''); setProject(exampleProject(counterCode)); });
+  click('save', doProjectAction(() => {
+    project.code = editor.commit();
+    const saved = saveProject(project);
+    project.name = saved.name;
+    get('project-name').value = saved.name;
+    listSaved();
+  }, 'Saved in this browser.'));
+  get('saved').addEventListener('change', event => {
+    const chosen = savedProjects().find(item => item.id === event.target.value);
+    if (chosen) { status(''); setProject(chosen); }
+    event.target.value = '';
+  });
+  click('download', doProjectAction(() => {
+    project.code = editor.commit();
+    downloadProject(project);
+  }, 'Project downloaded.'));
+  click('export', doProjectAction(() => {
+    project.code = editor.commit();
+    return exportApp(project);
+  }, 'HTML export downloaded.'));
+  click('import', () => get('file').click());
+  get('file').addEventListener('change', doProjectAction(async () => {
+    const input = get('file');
+    const file = input.files[0];
+    input.value = '';
+    if (file) setProject(await readProject(file));
+  }, 'Project imported.'));
+  click('about', () => get('info').showModal());
+  click('close-about', () => get('info').close());
+  main.querySelectorAll('.workspace-actions button').forEach(button => {
+    button.addEventListener('click', () => get(button.dataset.action).click());
+  });
+  get('project-menu').addEventListener('click', event => {
+    if (event.target.closest('button')) get('project-menu').open = false;
+  });
+  listSaved();
+  setProject(project);
+}

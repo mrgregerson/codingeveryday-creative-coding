@@ -1,0 +1,136 @@
+{
+  "repository": "https://github.com/mrgregerson/codingeveryday-app-studio",
+  "commit": "290e79cf56a1c54eee3bc104b6e8c44e0d4bad8f",
+  "source": "dist/",
+  "mount": "/app/",
+  "files": {
+    "COMMANDS.md": {
+      "sha": "7b76a4cd784340bf6d8732f0e62a57d351a45c1e",
+      "size": 7001
+    },
+    "export-runtime.js": {
+      "sha": "c30cb047ff5cfddd063e05e85bd5d9a01c5a4397",
+      "size": 25980
+    },
+    "index.html": {
+      "sha": "71249e90f2d4ae8cd6cc69f6f52941183cc602ae",
+      "size": 1103
+    },
+    "licenses/Code.org-NOTICE.txt": {
+      "sha": "7c0e13a58760188b3d005bae636ced7ac5854e2a",
+      "size": 4271
+    },
+    "licenses/Code.org.txt": {
+      "sha": "8d5d1599af3b6d776347ac3d31578340e58065a2",
+      "size": 12041
+    },
+    "licenses/Droplet.txt": {
+      "sha": "89a99c60643bea2416c150336dc09f36dbab6bc0",
+      "size": 1078
+    },
+    "licenses/JS-Interpreter.txt": {
+      "sha": "9f7ab76462a9cee14394755d53437cdcd8b92204",
+      "size": 11308
+    },
+    "runtime-worker.js": {
+      "sha": "0a36e02a85eeaa09cbc9e337696e9af8d7d8a5fb",
+      "size": 237517
+    },
+    "src/data.js": {
+      "sha": "21ec01afe0dc52c2a93bc22823e5b50d826bb824",
+      "size": 8435
+    },
+    "src/designer.js": {
+      "sha": "db6b504adfc27230cef6cc9bbacf78c7b45a061c",
+      "size": 10756
+    },
+    "src/editor.js": {
+      "sha": "517927cdc41f1db718faa04be66ebec70802bf25",
+      "size": 5726
+    },
+    "src/export-entry.js": {
+      "sha": "5d40d2a4a8f7971c3a6510f5f7c919f41f7a4b67",
+      "size": 1092
+    },
+    "src/main.js": {
+      "sha": "821e87afcfc4541221cb5c768a6c59017ae97fa5",
+      "size": 14236
+    },
+    "src/model.js": {
+      "sha": "d68ac75b06ffa05adf6fdd937f5e1f393e07d542",
+      "size": 6633
+    },
+    "src/paint.js": {
+      "sha": "04682197e88c0bf39443c00d8bfb0a2dd0c54325",
+      "size": 731
+    },
+    "src/preview.css": {
+      "sha": "456aa69e2da8d4b8f6eebd254f5511d93fba5981",
+      "size": 1602
+    },
+    "src/preview.js": {
+      "sha": "635093efa6fc8d330776e6763fce3094268d364b",
+      "size": 11774
+    },
+    "src/projects.js": {
+      "sha": "2b3a03b168c2c824a84241b943481345dd2e1bf5",
+      "size": 3571
+    },
+    "src/runner.js": {
+      "sha": "18b41a11ef745ad5beecb4155a8856b5ca735b03",
+      "size": 5999
+    },
+    "src/runtime-data.js": {
+      "sha": "a2536428f10e8f725fe8a41765f30a9052e0ea5d",
+      "size": 3567
+    },
+    "src/theme.css": {
+      "sha": "c836bce01bf0139eb237ba79d02fc38bd17ff367",
+      "size": 28614
+    },
+    "src/toolbox.js": {
+      "sha": "fe4335403c64474e1ad599cd13c80bb481b67cea",
+      "size": 11726
+    },
+    "src/turtle.js": {
+      "sha": "297d99485a5c60037f701a4c21ec0f8604080e19",
+      "size": 3330
+    },
+    "src/worker.js": {
+      "sha": "45c28cbf0aa96fbd80ea98a3e8e99066f7a3de5b",
+      "size": 24156
+    },
+    "vendor/ace.js": {
+      "sha": "1f69aa9d1a56e3f50d102b0354030dfaaae0895d",
+      "size": 624013
+    },
+    "vendor/acorn.js": {
+      "sha": "34f625ce76219f4386cdc132a1616ffd84e1f088",
+      "size": 67186
+    },
+    "vendor/droplet-full.js": {
+      "sha": "552e20b01b23c637f2e4235a670d21d3e528b4e4",
+      "size": 696291
+    },
+    "vendor/droplet.min.css": {
+      "sha": "bda45ef7c530c98ab50a5c2590e9a9829aa76875",
+      "size": 10527
+    },
+    "vendor/interpreter.js": {
+      "sha": "533f3ca30be07fefda13eef078661c595fa49d76",
+      "size": 131766
+    },
+    "vendor/mode-javascript.js": {
+      "sha": "cf4d73d4f9d908d8e60e92bcb502ea30b4cba9ef",
+      "size": 39232
+    },
+    "vendor/theme-chrome.js": {
+      "sha": "83742aa4642b52657e87396371e00f89d3a32c19",
+      "size": 3036
+    },
+    "vendor/theme-textmate.js": {
+      "sha": "7deba509498b7e8c0f34c02f759d477a99c3e32c",
+      "size": 2931
+    }
+  }
+}
