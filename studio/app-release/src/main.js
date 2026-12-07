@@ -41,13 +41,19 @@ openStudio();
 function openStudio() {
   main.className = 'studio';
   main.innerHTML = `
-    <div class="workspace">
-      <div class="preview-column">
+    <div class="studio-view-row">
         <div class="toolbar view-toolbar" role="group" aria-label="Editing mode">
           <button id="code" class="primary" aria-controls="code-panel" aria-pressed="true">Code</button>
           <button id="design" aria-controls="design-panel" aria-pressed="false">Design</button>
           <button id="data" aria-controls="data-panel" aria-pressed="false">Data</button>
         </div>
+      <div class="workspace-actions" role="group" aria-label="Studio information">
+        <button type="button" data-action="about" title="About App Studio" aria-label="About App Studio">i</button>
+      </div>
+    </div>
+    <div class="workspace">
+      <div class="preview-column">
+
         <section class="preview-pane" aria-label="App preview">
           <div class="preview-header">
             <select id="screens" aria-label="Preview screen"></select>
@@ -88,9 +94,7 @@ function openStudio() {
         <div id="design-panel" class="mode-panel" aria-label="Design workspace" hidden></div>
         <div id="data-panel" class="mode-panel" aria-label="Data browser" hidden></div>
       </section>
-      <div class="workspace-actions" role="group" aria-label="Studio information">
-        <button type="button" data-action="about" title="About App Studio" aria-label="About App Studio">i</button>
-      </div>
+
     </div>
     <dialog id="block-info">
       <h2>Block availability</h2>

@@ -878,3 +878,31 @@ dialog::backdrop { background: #16334988; }
   .studio-header .studio-switcher { flex: 1 1 100%; margin-inline-start: 0; }
   .studio-header .project-actions { inset-inline: auto 0; }
 }
+/* Match Game Studio workspace blues; preserve App Studio's controls. */
+.studio{background:#eff4fa}
+.studio-view-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 7px}
+.studio-view-row .view-toolbar{padding:0;gap:4px;flex-wrap:wrap}
+.studio-view-row .view-toolbar button{border:1px solid #8faed0;border-radius:4px;margin:0;padding:3px 9px;font-size:13px;background:#e6f0ff;color:#094a77}
+.studio-view-row .view-toolbar button[aria-pressed=true]{background:#0b5b92;color:white;border-color:#094a77}
+.studio-view-row .workspace-actions{display:flex;align-items:center;justify-content:flex-end;margin-left:auto}
+.studio-view-row .workspace-actions button{display:grid;place-items:center;width:30px;min-height:26px;height:auto;padding:2px 7px;border:1px solid #8faed0;border-radius:4px;background:#e6f0ff;color:#094a77;font-size:13px;font-weight:700}
+.studio .workspace{grid-template-columns:minmax(0,clamp(11.5rem,21vw,25.125rem)) minmax(0,1fr)}
+.studio .workspace-toolbar,.studio #console-details summary,.studio .panel-heading{background:#094a77;color:white}
+.studio .workspace-toolbar{min-height:36px;padding:4px 8px 4px 0;border-radius:6px 6px 0 0}
+.studio .workspace-toolbar h1{font-size:14px}
+.studio .toolbox-toolbar{gap:5px;padding-inline:8px;font-size:13px}
+.studio .toolbox-toolbar button{width:22px;height:22px;border:1px solid #a9c8dd;background:white;color:#094a77}
+.studio #mode{font-size:13px;padding:3px 8px;background:#e6f0ff;color:#094a77;border-color:#8faed0}
+.studio .workspace-pane{border-color:#8faed0}
+.studio .console-panel{background:#e6f0ff;border-color:#8faed0}
+.studio #console-details summary{min-height:32px;padding:5px 70px 5px 8px;display:flex;align-items:center;justify-content:center;position:relative;list-style:none;font-size:13px;line-height:1.2;font-weight:600}
+.studio #console-details summary::-webkit-details-marker{display:none}
+.studio #console-details summary::before{content:'▸';position:absolute;left:9px;color:white}
+.studio #console-details[open] summary::before{content:'▾'}
+.studio #console-details summary .debug-label{display:block;position:static;flex:0 0 var(--toolbox-width);width:var(--toolbox-width);padding:0 8px;text-align:center;border-inline-end:1px solid #a9c8dd}
+.studio #console-details summary>span:last-child{flex:1;text-align:center}
+.studio #clear-console{top:4px;right:5px;padding:3px 7px;font-size:12px;line-height:1.2;background:white;color:#094a77}
+.studio .preview-pane .toolbar,.studio .preview-header{background:#e6f0ff;border-color:#8faed0}
+.studio .preview-pane #run,.studio .preview-pane #stop{background:#0b5b92;border-color:#094a77;color:white}
+@media (1024px <= width < 1600px){.studio .workspace{grid-template-columns:clamp(180px,14vw,224px) minmax(0,1fr)}}
+@media(max-width:680px){.studio .workspace{grid-template-columns:minmax(0,1fr)}.studio #console-details summary .debug-label{flex-basis:auto;width:auto;font-size:11px}.studio #console-details summary{padding-left:22px}.studio .toolbox-toolbar{padding-inline:4px}}
