@@ -135,3 +135,6 @@ body{background:var(--studio-bg);color:#163349}
 @media(min-width:1600px){.web-studio-header .studio-brand{min-width:260px}}
 @media(1024px <= width < 1600px){.web-studio-header{min-height:36px;padding:4px 8px;gap:8px}.web-studio-header .studio-brand{min-width:205px;font-size:13px}.web-studio-header .project-bar{gap:5px;font-size:12px}.web-studio-header .project-bar > :is(input,button),.web-studio-header .project-bar > details > summary{min-height:26px;padding:3px 7px;border-radius:4px}.web-studio-header .studio-switcher a,.web-studio-header .studio-switcher span[aria-current="page"]{min-height:26px;padding:3px 7px;font-size:11px}}
 @media(max-width:700px){.web-studio-header .project-bar > input{font-size:12px;padding:5px 8px}.web-studio-header .project-bar{flex:1 1 100%}}
+/* Match the shared Studio secondary toolbar height; retain actionable status feedback. */
+.notice{display:flex;align-items:center;justify-content:flex-start;flex:0 0 40px;height:40px;min-height:40px;max-height:40px;padding:5px 12px;background:#eff4fa;color:#163349;overflow:auto;gap:0;flex-wrap:nowrap}
+.notice #status{min-width:0;max-width:100%;max-height:100%;overflow:auto;overflow-wrap:anywhere;font-size:12px;line-height:1.4}
