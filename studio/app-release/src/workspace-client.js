@@ -1,6 +1,6 @@
 import {PROTOCOL,PARENT_ORIGIN,LIVE_BROKER_ORIGIN,allowedKind,validBrokerOrigin,validEnvelope,validRequestId} from './workspace-protocol.js';
 // Trusted editor only; never include in learner preview or export.
-export function openSharedWorkspace({kind,capture,restore,brokerOrigin=LIVE_BROKER_ORIGIN}){
+export function openSharedWorkspace({kind,capture,restore,sharing=false,brokerOrigin=LIVE_BROKER_ORIGIN}){
  if(location.origin!==PARENT_ORIGIN||!allowedKind(kind)||!validBrokerOrigin(brokerOrigin)||typeof capture!=='function'||typeof restore!=='function')throw Error('Shared workspace is unavailable here.');
  if(document.querySelector('[data-ced-workspace]'))return;
  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -9,7 +9,7 @@ export function openSharedWorkspace({kind,capture,restore,brokerOrigin=LIVE_BROK
  status.textContent='Opening your workspace…';close.textContent='Close';close.type='button';
  Object.assign(modal.style,{boxSizing:'border-box',width:'min(570px,calc(100vw - 16px))',maxWidth:'calc(100vw - 16px)',maxHeight:'calc(100dvh - 16px)',minWidth:'0',padding:'4px',border:'1px solid #a8b7c8',borderRadius:'8px',background:'#f2f6fa',overflow:'hidden'});
  Object.assign(frame.style,{width:'100%',height:'min(620px,calc(100dvh - 26px))',border:'0',borderRadius:'5px',display:'none'});
- frame.title='CodingEveryday online projects';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');frame.referrerPolicy='no-referrer';
+ frame.title='CodingEveryday online projects';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals'+(sharing?' allow-popups allow-popups-to-escape-sandbox':''));if(sharing)frame.setAttribute('allow','clipboard-write '+brokerOrigin);frame.referrerPolicy='no-referrer';
  modal.append(status,close,frame);
  let ready=false,closed=false,busy=false,lastId=0,failedState=false,timer=null,retry=null;
  const send=(type,extra={})=>frame.contentWindow?.postMessage({protocol:PROTOCOL,nonce,type,...extra},brokerOrigin);
@@ -19,7 +19,7 @@ export function openSharedWorkspace({kind,capture,restore,brokerOrigin=LIVE_BROK
  async function receive(event){
    if(closed||failedState||event.source!==frame.contentWindow||event.origin!==brokerOrigin)return;
    const d=event.data;
-   if(d?.protocol===PROTOCOL&&d.type==='broker-loaded'&&!ready){send('init',{kind});return}
+   if(d?.protocol===PROTOCOL&&d.type==='broker-loaded'&&!ready){send('init',{kind,sharing:sharing===true});return}
    if(!validEnvelope(event,frame.contentWindow,brokerOrigin,nonce))return;
    if(d.type==='ready'&&!ready){ready=true;stopHandshake();status.hidden=true;close.hidden=true;frame.style.display='block';return}
    // Accept bounded layout-only messages from the already verified broker.
@@ -36,8 +36,8 @@ export function openSharedWorkspace({kind,capture,restore,brokerOrigin=LIVE_BROK
  }
  window.addEventListener('message',receive);close.onclick=cleanup;
  modal.addEventListener('cancel',e=>{e.preventDefault();if(!ready&&!busy)cleanup()});
- frame.addEventListener('load',()=>{if(!ready&&!closed&&!failedState)send('init',{kind})});
+ frame.addEventListener('load',()=>{if(!ready&&!closed&&!failedState)send('init',{kind,sharing:sharing===true})});
  frame.src=brokerOrigin+'/workspace.html';document.body.append(modal);modal.showModal();
- retry=setInterval(()=>{if(!ready&&!closed&&!failedState)send('init',{kind})},750);
+ retry=setInterval(()=>{if(!ready&&!closed&&!failedState)send('init',{kind,sharing:sharing===true})},750);
  timer=setTimeout(()=>failed(),15000);
 }

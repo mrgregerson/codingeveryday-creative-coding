@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/mrgregerson/codingeveryday-app-studio",
-  "commit": "0f6786c9ed1696f2d69544a59bce4f1844808f9d",
+  "commit": "04a3276bfbdd2943869afba1cc1873f24ae0c1b9",
   "source": "dist/",
   "mount": "/app/",
   "files": {
@@ -53,8 +53,8 @@
       "size": 1092
     },
     "src/main.js": {
-      "sha": "184bd528408727d6a061a18ce31d3727ed9ddde9",
-      "size": 17853
+      "sha": "57c63a3c03f5bb0e7b77a02b3f26ca72869daae0",
+      "size": 19954
     },
     "src/model.js": {
       "sha": "d68ac75b06ffa05adf6fdd937f5e1f393e07d542",
@@ -85,8 +85,8 @@
       "size": 3567
     },
     "src/theme.css": {
-      "sha": "5489120f85cb391170f7e70b2df781abed476782",
-      "size": 36561
+      "sha": "26f8452c3e1a293574434f7de0813f8576c1b4d3",
+      "size": 37161
     },
     "src/toolbox.js": {
       "sha": "fe4335403c64474e1ad599cd13c80bb481b67cea",
@@ -101,8 +101,8 @@
       "size": 24156
     },
     "src/workspace-client.js": {
-      "sha": "e2dfc37ca970d0ae30fa4a1012dab590d171ca30",
-      "size": 4327
+      "sha": "533c8ebccab678cfefd757b957a7000d665c00ba",
+      "size": 4541
     },
     "src/workspace-protocol.js": {
       "sha": "269767437f786afaababff2aa6d93b0e2bcb7839",

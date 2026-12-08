@@ -27,7 +27,7 @@ root.innerHTML = `
         </div>
       </details>
       <button id="online-projects" type="button" hidden>Online projects</button>
-      <button id="export" title="Download a playable HTML app">Export HTML</button>
+      <button id="export" type="button" title="Share your app">Share</button>
       <button id="project-help" type="button" title="Help with saving and sharing" aria-label="Help with saving and sharing">?</button>
     </div>
     <nav class="studio-switcher" aria-label="CodingEveryday studios"><a href="https://studio.codingeveryday.com/" title="Open Web Studio">Web Studio</a><span aria-current="page">App Studio</span><a href="https://studio.codingeveryday.com/interactive/" title="Open Game Studio">Game Studio</a></nav>
@@ -104,13 +104,29 @@ function openStudio() {
       <p>Open Project → Click Counter example to try an event that updates the preview. See the <a href="${home}COMMANDS.md">command compatibility inventory</a> for this build.</p>
       <form method="dialog"><button>Close</button></form>
     </dialog>
+    <dialog id="share-options" aria-labelledby="share-heading">
+      <div class="share-title"><h2 id="share-heading">Share your app</h2><button id="close-share" type="button" aria-label="Close sharing">×</button></div>
+      <p>Choose how others can experience your creation.</p>
+      <section id="share-online-option" hidden>
+        <h3>Share an online link</h3>
+        <p>Save your app online or choose a saved app, then create a link anyone can open. Unsaved changes are not included. People with the link can inspect its code and saved data.</p>
+        <button id="share-online" type="button">Create share link</button>
+      </section>
+      <section>
+        <h3>Download HTML file</h3>
+        <p>Download the current app as a working HTML file. Open the downloaded file in a browser, send it to someone else, or upload it to an approved website host. No online workspace is required.</p>
+        <button id="share-download" type="button">Download HTML</button>
+        <p id="share-download-status" role="status"></p>
+      </section>
+      <p class="share-note">For an editable backup, use Local files → Download backup instead.</p>
+    </dialog>
     <dialog id="project-help-dialog" aria-labelledby="project-help-heading">
        <h2 id="project-help-heading">Save or share my app</h2>
        <dl class="project-help-list">
          <dt>Save locally</dt><dd>Keep your code, screens, images and design-time data in this browser. Save often while working.</dd>
          <dt>Local files</dt><dd>Open from this browser, import a project file, or download an editable backup (.cedapp.json). Keep backups outside the browser.</dd>
-         <dt>Export HTML</dt><dd>Download one interactive HTML file. Open it in a browser to use your app without the editor. Send the file or use an approved website host to share it. This does not create an online link.</dd>
-         <dt>Online projects</dt><dd>The hosted shared workspace uses the same recovery file and combined storage as Game and Web Studio. Keep a local backup. Play links for App Studio are not available yet; use Export HTML.</dd>
+         <dt>Share</dt><dd>Download a working HTML file or create an online link to a saved app. Online recipients can use the app without an editor or account; anyone with the link can inspect its contents. Download HTML uses your current editor, while online sharing uses the selected saved revision.</dd>
+         <dt>Online projects</dt><dd>The hosted shared workspace uses the same recovery file and combined storage as Game and Web Studio. Keep a local backup. Share online links only for nonpersonal projects; links expire or stop working when the saved version changes or is revoked.</dd>
        </dl>
        <p><button id="about" type="button">About App Studio and licenses</button></p>
        <button id="close-project-help" type="button">Close</button>
@@ -351,10 +367,20 @@ function openStudio() {
     project.code = editor.commit();
     downloadProject(project);
   }, 'Project downloaded.'));
-  click('export', doProjectAction(() => {
-    project.code = editor.commit();
-    return exportApp(project);
-  }, 'HTML export downloaded.'));
+  click('export', () => {
+    get('project-menu').open=false;
+    get('share-online-option').hidden=location.origin!=='https://studio.codingeveryday.com';
+    get('share-download-status').textContent='';
+    get('share-options').showModal();
+  });
+  click('close-share', () => get('share-options').close());
+  click('share-download', async () => {
+    const button=get('share-download'),message=get('share-download-status');
+    button.disabled=true;message.textContent='Preparing HTML file…';
+    try{project.code=editor.commit();await exportApp(project);message.textContent='HTML downloaded. Open the file in your browser or send it to someone else.';status('HTML export downloaded.')}
+    catch(error){message.textContent=error.message||'HTML download failed.'}
+    finally{button.disabled=false}
+  });
   click('import', () => get('file').click());
   get('file').addEventListener('change', async () => {
     const input = get('file');
@@ -368,13 +394,15 @@ function openStudio() {
   });
   const online = get('online-projects');
   online.hidden = location.origin !== 'https://studio.codingeveryday.com';
-  click('online-projects', () => {
+  function openOnline(sharing=false) {
     get('project-menu').open = false;
     try {
-      openSharedWorkspace({kind:'app', capture:() => normalizeProject(JSON.parse(projectSnapshot())),
+      openSharedWorkspace({kind:'app', sharing, capture:() => normalizeProject(JSON.parse(projectSnapshot())),
         restore:raw => { const next=normalizeProject(raw); if(!replaceProject(next))return false; status('Opened online project. Save locally or download a separate backup if needed.'); return true; }});
     } catch(error) { status(error.message); }
-  });
+  }
+  click('online-projects',()=>openOnline(false));
+  click('share-online',()=>{get('share-options').close();openOnline(true)});
   click('project-help', () => { get('project-menu').open = false; get('project-help-dialog').showModal(); });
   click('close-project-help', () => get('project-help-dialog').close());
   click('about', () => { if (get('project-help-dialog').open) get('project-help-dialog').close(); get('info').showModal(); });

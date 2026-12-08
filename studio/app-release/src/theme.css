@@ -909,3 +909,5 @@ dialog::backdrop { background: #16334988; }
 
 /* Shared beginner-friendly local project controls. */
 #project-help{font-weight:700;min-width:2rem}#project-help-dialog{max-height:85dvh;overflow-y:auto}#project-help-dialog .project-help-list dt{font-weight:700;margin-top:.7rem}#project-help-dialog .project-help-list dd{margin:.2rem 0 .5rem;font-size:.9rem}
+
+#share-options{box-sizing:border-box;width:min(510px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:1rem}#share-options .share-title{display:flex;align-items:center;justify-content:space-between;gap:.5rem}#share-options h2{margin:0}#share-options section{border:1px solid var(--line);border-radius:8px;padding:.8rem;margin:.65rem 0}#share-options h3{margin:0;font-size:1rem}#share-options p{font-size:.9rem;margin:.5rem 0}#share-options .share-note{font-size:.8rem}#share-options #share-online{background:#0b5b92;color:white}#share-options [hidden]{display:none!important}
