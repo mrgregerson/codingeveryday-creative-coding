@@ -4,14 +4,15 @@
   <strong class="studio-brand">CodingEveryday Web Studio</strong>
   <div class="project-bar">
     <input id="project-name" aria-label="Project name" value="Untitled project" maxlength="70">
-    <button id="save">Save</button>
+    <button id="save" title="Keep your work in this browser">Save locally</button>
     <button id="reset">New project</button>
-    <details id="web-project-menu"><summary>Project ▾</summary><div class="project-actions">
-      <label for="saved-project">Open saved project</label><select id="saved-project"><option value="">Select a project</option></select><button id="open">Import project</button><button id="download-project">Download project</button><button id="export">Export HTML</button>
+    <details id="web-project-menu"><summary>Local files ▾</summary><div class="project-actions">
+      <label for="saved-project">Open from this browser</label><select id="saved-project"><option value="">Select a project</option></select><button id="open">Import project file</button><button id="download-project">Download backup</button>
       <input id="file" type="file" accept=".json,application/json" hidden>
       <button id="show-tutorials">Show tutorials</button>
-      <button id="show-about">About Web Studio</button>
     </div></details>
+    <button id="export" title="Download a working HTML website">Export HTML</button>
+    <button id="project-help" type="button" title="Help with saving and sharing" aria-label="Help with saving and sharing">?</button>
   </div><nav class="studio-switcher" aria-label="CodingEveryday studios"><span aria-current="page">Web Studio</span><a href="./app/" title="Open App Studio">App Studio</a><a href="./interactive/" title="Open Game Studio">Game Studio</a></nav>
 </header>
 <div class="notice"><span id="status" role="status"></span></div>
@@ -51,5 +52,6 @@
   <div id="network-output" class="debug-output" hidden><p class="debug-empty">Network access is blocked in the sandbox. This view lists reported blocked requests, not full browser network traffic.</p><pre id="network-log" role="log" aria-live="polite"></pre></div>
 </section>
 </section></main>
+<dialog id="project-help-dialog" aria-labelledby="project-help-title"><div class="about-dialog-title"><h2 id="project-help-title">Save or share my website</h2><button id="close-project-help" type="button" aria-label="Close help">×</button></div><dl class="project-help-list"><dt>Save locally</dt><dd>Keep your source files and tutorial progress in this browser. Save often.</dd><dt>Local files</dt><dd>Open a browser save, import a project file, or download a complete editable .cedweb.json backup. Store backups outside this browser.</dd><dt>Export HTML</dt><dd>Download a working HTML file with your HTML, CSS and JavaScript combined. Guided projects are compiled first. Open it in a browser to use it without the editor. Send the file or use an approved website host. This does not create an online link.</dd><dt>Online projects and play links</dt><dd>Shared online storage is being adapted for Web Studio. For now, use local saves, backups and HTML export.</dd></dl><button id="show-about" type="button">About Web Studio and licenses</button></dialog>
 <dialog id="about-web" aria-labelledby="about-web-title"><div class="about-dialog-title"><h2 id="about-web-title">About Web Studio</h2><button id="close-about-web" type="button" aria-label="Close About Web Studio">×</button></div><p>Use Web Studio to create and test HTML, CSS and JavaScript without signing in. Save projects in this browser or download a portable backup to keep.</p><p>Real TypeScript 5.8.3 transpilation; syntax diagnostics, not full project type checking. This version uses a plain editor with separate Canvas and Phaser project profiles. Phaser is a pinned approved runtime, not arbitrary npm packages. Full type checking and module resolution are not included. Preview scripts run in a sandbox with a restrictive CSP. This is a development preview, not a production security boundary. Stop cannot interrupt a synchronous infinite loop.</p><h3>Open-source licenses</h3><ul><li><a href="libs/TypeScript-LICENSE.txt" target="_blank" rel="noopener">TypeScript license</a> and <a href="libs/TypeScript-ThirdPartyNotice.txt" target="_blank" rel="noopener">third-party notices</a></li><li><a href="libs/Phaser-LICENSE.txt" target="_blank" rel="noopener">Phaser license</a></li></ul><div class="about-dialog-actions"><button id="done-about-web" type="button" autofocus>Close</button></div></dialog>
 <script src="libs/typescript.js"></script><script src="lessons.js"></script><script src="phaser-lessons.js"></script><script src="phaser-runtime.js"></script><script src="studio.js"></script></body></html>

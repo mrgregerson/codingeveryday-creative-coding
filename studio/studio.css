@@ -151,3 +151,6 @@ body{background:var(--studio-bg);color:#163349}
 #about-web::backdrop{background:#16334988}
 .about-dialog-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.about-dialog-title h2{margin:0}.about-dialog-title button{min-width:36px;flex-shrink:0;font-size:20px;line-height:1;padding:5px 9px}
 #about-web a{color:#094a77;overflow-wrap:anywhere}#about-web ul{padding-left:22px}.about-dialog-actions{display:flex;justify-content:flex-end;margin-top:16px}
+
+/* Shared beginner-friendly project toolbar and help. */
+#project-help{font-weight:700;min-width:2rem}#project-help-dialog{max-width:min(32rem,90vw);max-height:85dvh;overflow-y:auto}#project-help-dialog dt{font-weight:700;margin-top:.7rem}#project-help-dialog dd{margin:.2rem 0 .5rem;font-size:.9rem}

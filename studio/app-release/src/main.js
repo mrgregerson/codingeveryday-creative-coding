@@ -13,20 +13,20 @@ root.innerHTML = `
     <a href="${home}">CodingEveryday App Studio</a>
     <div class="project-bar">
       <input id="project-name" aria-label="Project name" maxlength="70">
-      <button id="save">Save</button>
+      <button id="save" title="Keep your work in this browser">Save locally</button>
       <button id="new-project">New project</button>
       <details id="project-menu">
-        <summary>Project ▾</summary>
+        <summary>Local files ▾</summary>
         <div class="project-actions">
-          <select id="saved" aria-label="Open saved project"></select>
-          <button id="import">Import</button>
+          <select id="saved" aria-label="Open from this browser"></select>
+          <button id="import">Import project file</button>
           <input id="file" type="file" accept=".json" hidden>
-          <button id="download">Download project</button>
-          <button id="export">Export HTML</button>
+          <button id="download">Download backup</button>
           <button id="example">Click Counter example</button>
-          <button id="about">About</button>
         </div>
       </details>
+      <button id="export" title="Download a playable HTML app">Export HTML</button>
+      <button id="project-help" type="button" title="Help with saving and sharing" aria-label="Help with saving and sharing">?</button>
     </div>
     <nav class="studio-switcher" aria-label="CodingEveryday studios"><a href="https://studio.codingeveryday.com/" title="Open Web Studio">Web Studio</a><span aria-current="page">App Studio</span><a href="https://studio.codingeveryday.com/interactive/" title="Open Game Studio">Game Studio</a></nav>
   </header>
@@ -102,7 +102,18 @@ function openStudio() {
       <p>Open Project → Click Counter example to try an event that updates the preview. See the <a href="${home}COMMANDS.md">command compatibility inventory</a> for this build.</p>
       <form method="dialog"><button>Close</button></form>
     </dialog>
-    <dialog id="info">
+    <dialog id="project-help-dialog" aria-labelledby="project-help-heading">
+       <h2 id="project-help-heading">Save or share my app</h2>
+       <dl class="project-help-list">
+         <dt>Save locally</dt><dd>Keep your code, screens, images and design-time data in this browser. Save often while working.</dd>
+         <dt>Local files</dt><dd>Open from this browser, import a project file, or download an editable backup (.cedapp.json). Keep backups outside the browser.</dd>
+         <dt>Export HTML</dt><dd>Download one interactive HTML file. Open it in a browser to use your app without the editor. Send the file or use an approved website host to share it. This does not create an online link.</dd>
+         <dt>Online projects and play links</dt><dd>Shared online storage is being adapted for App Studio. For now, use local saves, backups and HTML export.</dd>
+       </dl>
+       <p><button id="about" type="button">About App Studio and licenses</button></p>
+       <button id="close-project-help" type="button">Close</button>
+     </dialog>
+     <dialog id="info">
       <h2>About CodingEveryday App Studio</h2>
       <p>Use the studio without signing in. Save projects in this browser or download a copy to keep.</p>
       <p>© ${new Date().getFullYear()} CodingEveryday</p>
@@ -270,7 +281,7 @@ function openStudio() {
   }
 
   function listSaved() {
-    get('saved').replaceChildren(new Option('Open saved project', ''),
+    get('saved').replaceChildren(new Option('Open from this browser', ''),
       ...savedProjects().map(item => new Option(item.name, item.id)));
   }
 
@@ -328,7 +339,7 @@ function openStudio() {
     get('project-name').value = saved.name;
     navigationBaseline = JSON.stringify(project);
     listSaved();
-  }, 'Saved in this browser.'));
+  }, 'Saved in this browser, including screens and images. Download a backup to keep a separate copy.'));
   get('saved').addEventListener('change', event => {
     const chosen = savedProjects().find(item => item.id === event.target.value);
     event.target.value = '';
@@ -353,7 +364,9 @@ function openStudio() {
       if (replaceProject(next, false)) status('Project imported.');
     } catch (error) { status(error.message); }
   });
-  click('about', () => get('info').showModal());
+  click('project-help', () => { get('project-menu').open = false; get('project-help-dialog').showModal(); });
+  click('close-project-help', () => get('project-help-dialog').close());
+  click('about', () => { if (get('project-help-dialog').open) get('project-help-dialog').close(); get('info').showModal(); });
   click('close-about', () => get('info').close());
   main.querySelectorAll('.workspace-actions button').forEach(button => {
     button.addEventListener('click', () => get(button.dataset.action).click());

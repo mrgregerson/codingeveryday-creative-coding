@@ -906,3 +906,6 @@ dialog::backdrop { background: #16334988; }
 .studio .preview-pane #run,.studio .preview-pane #stop{background:#0b5b92;border-color:#094a77;color:white}
 @media (1024px <= width < 1600px){.studio .workspace{grid-template-columns:clamp(180px,14vw,224px) minmax(0,1fr)}}
 @media(max-width:680px){.studio .workspace{grid-template-columns:minmax(0,1fr)}.studio #console-details summary .debug-label{flex-basis:auto;width:auto;font-size:11px}.studio #console-details summary{padding-left:22px}.studio .toolbox-toolbar{padding-inline:4px}}
+
+/* Shared beginner-friendly local project controls. */
+#project-help{font-weight:700;min-width:2rem}#project-help-dialog{max-height:85dvh;overflow-y:auto}#project-help-dialog .project-help-list dt{font-weight:700;margin-top:.7rem}#project-help-dialog .project-help-list dd{margin:.2rem 0 .5rem;font-size:.9rem}
