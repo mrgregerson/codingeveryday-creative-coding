@@ -34,7 +34,9 @@ with sync_playwright() as pw:
  pg.locator('#colorHex').fill('#8a2be2');assert pg.locator('#hexValue').inner_text()=='#8a2be2';assert code.input_value()==personal
  with pg.expect_download() as d:pg.locator('#save').click()
  save=outputs/'source.json';d.value.save_as(save);saved=json.loads(save.read_text());assert saved['version']==2 and saved['files']['main.ts']==personal and saved['files']['index.html']==h and saved['files']['style.css']==c and saved['tested']['0']
- with pg.expect_download() as d:pg.locator('#export').click()
+ pg.locator('#export').click()
+ with pg.expect_download() as d: pg.locator('#share-download').click()
+ pg.locator('#close-share').click()
  out=outputs/'sample-export.html';d.value.save_as(out);assert 'Space Adventure' in out.read_text();export=ctx.new_page();export.set_content(out.read_text());assert export.locator('h1').inner_text()=='Space Adventure';assert export.locator('canvas').evaluate('(c)=>Array.from(c.getContext("2d").getImageData(80,170,1,1).data)')[:3]==[255,99,71]
  # reload persistence if normal file mode, then reimport via saved JSON
  if mode=='actual local file':

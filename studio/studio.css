@@ -154,3 +154,5 @@ body{background:var(--studio-bg);color:#163349}
 
 /* Shared beginner-friendly project toolbar and help. */
 #project-help{font-weight:700;min-width:2rem}#project-help-dialog{max-width:min(32rem,90vw);max-height:85dvh;overflow-y:auto}#project-help-dialog dt{font-weight:700;margin-top:.7rem}#project-help-dialog dd{margin:.2rem 0 .5rem;font-size:.9rem}
+
+#share-options{box-sizing:border-box;width:min(510px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:1rem;border:1px solid #a8b7c8;border-radius:8px}#share-options section{border:1px solid #a8b7c8;border-radius:8px;padding:.8rem;margin:.65rem 0}#share-options h3{margin:0;font-size:1rem}#share-options p{font-size:.9rem;margin:.5rem 0}#share-options .share-note{font-size:.8rem}#share-options #share-online{background:#0b5b92;color:white}#share-options [hidden]{display:none!important}

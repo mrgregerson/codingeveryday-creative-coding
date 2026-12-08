@@ -33,7 +33,9 @@ with sync_playwright() as pw:
  # Test preview/export orchestration with an explicitly mocked library, not gameplay.
  pg.evaluate('''()=>{Object.defineProperty(STUDIO_PHASER_RUNTIME,'source',{get:()=>`window.Phaser={VERSION:"3.90.0",Scene:class{},CANVAS:1,Scale:{FIT:1,CENTER_BOTH:1},Game:class{constructor(){document.getElementById("app").textContent="TEST DOUBLE ONLY";}}};`});}''')
  pg.locator('#run').click();pg.frame_locator('iframe').locator('#app').wait_for();assert pg.frame_locator('iframe').locator('#app').inner_text()=='TEST DOUBLE ONLY'
- with pg.expect_download() as d:pg.locator('#export').click()
+ pg.locator('#export').click()
+ with pg.expect_download() as d: pg.locator('#share-download').click()
+ pg.locator('#close-share').click()
  exported=f.with_name('test-double-export.html');d.value.save_as(exported);assert 'TEST DOUBLE ONLY' in exported.read_text() and 'Phaser Studio Inc.' in exported.read_text();ep=ctx.new_page();ep.set_content(exported.read_text());assert ep.locator('#app').inner_text()=='TEST DOUBLE ONLY';ep.close()
  pg.set_viewport_size({'width':390,'height':844});pg.wait_for_timeout(100);assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth')
  print('mode',mode,'profile continuity, reference, save/import, invalid runtime rejection, mocked runtime preview/export, responsive layout passed; page errors',errors);assert not errors;b.close()

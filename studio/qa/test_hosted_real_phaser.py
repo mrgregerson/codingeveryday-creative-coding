@@ -46,7 +46,9 @@ try:
   saved=page.locator('#code').input_value()
   page.locator('#nav button').nth(0).click()
   assert page.locator('#code').input_value()==saved
-  with page.expect_download() as dl: page.locator('#export').click()
+  page.locator('#export').click()
+  with page.expect_download() as dl: page.locator('#share-download').click()
+  page.locator('#close-share').click()
   with tempfile.TemporaryDirectory() as tmp:
    file=Path(tmp)/'index.html'; dl.value.save_as(file)
    offline=browser.new_context(offline=True)

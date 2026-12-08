@@ -22,3 +22,6 @@ await publishAppStudio();
 await mkdir('dist/interactive',{recursive:true});
 await copyFile('interactive/index.html','dist/interactive/index.html');
 console.log('Published Game Studio preview entry at dist/interactive/.');
+
+await mkdir('dist/shared',{recursive:true});
+for(const f of ['index.html','player.css','player.js'])await copyFile('shared/'+f,'dist/shared/'+f);

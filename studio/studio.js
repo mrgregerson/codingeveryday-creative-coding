@@ -77,7 +77,9 @@ $('saved-project').onchange=()=>{const id=$('saved-project').value;$('saved-proj
 $('download-project').onclick=()=>{try{const safe=normalize(state);download(filename(safe.name)+'.cedweb.json',JSON.stringify(safe,null,2),'application/json');status('Project backup downloaded.');}catch(e){status('Download failed: '+e.message);}};
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async()=>{const f=$('file').files[0];try{if(!f)return;if(f.size>4000000)throw Error('Choose a valid project JSON smaller than 4 MB.');const raw=JSON.parse(await f.text()),p=profiles.find(x=>x.id===raw?.projectId)||(raw?.version===1?profiles[1]:null);const next=p&&migrate(raw,p);if(!next)throw Error('This file is not a supported Web Studio project.');if(!canLeave())return;next.id=crypto.randomUUID();tutorialsOpen=p!==blankProfile;setProject(p,next,false,false);syncLayout();status('Imported '+state.name+'. Save locally to keep this copy.');}catch(e){status('Import failed: '+e.message);}finally{$('file').value='';}};
-$('export').onclick=()=>{try{const p=compile();download(filename(state.name)+'.html',makePage(p),'text/html');status('Exported independent HTML file'+(isPhaser()?' with Phaser 3.90.0 included':'')+'. Test it before publishing.');}catch(e){log(e.message);status('Export failed. Fix compilation errors first.');}};
+$('export').onclick=()=>{$('web-project-menu').open=false;$('share-online-option').hidden=location.origin!=='https://studio.codingeveryday.com';$('share-download-status').textContent='';$('share-options').showModal();};
+$('close-share').onclick=()=>$('share-options').close();
+$('share-download').onclick=()=>{try{const p=compile();download(filename(state.name)+'.html',makePage(p),'text/html');$('share-download-status').textContent='HTML downloaded. Open it in your browser or send the file to someone else.';status('Exported independent HTML file'+(isPhaser()?' with Phaser 3.90.0 included':'')+'. Test it before publishing.');}catch(e){log(e.message);$('share-download-status').textContent='Export failed. '+e.message;status('Export failed. Fix compilation errors first.');}};
 $('auto').onchange=()=>{clearTimeout(timer);if($('auto').checked)timer=setTimeout(run,650);};
 $('reflection').oninput=()=>{state.notes[state.lesson]=$('reflection').value.slice(0,10000);persist();};
 function setupProject(){
@@ -145,17 +147,19 @@ $('debug-network-tab').onclick=()=>debugTab(true);
 $('inspect-element').onclick=()=>{if(!frame){status('Run your project before inspecting elements.');return;}setInspector($('inspect-element').getAttribute('aria-pressed')!=='true');};
 $('fullscreen-preview').onclick=async()=>{if(document.fullscreenElement){await document.exitFullscreen();return;}try{if(!$('preview-pane').requestFullscreen)throw Error('Unavailable');await $('preview-pane').requestFullscreen();}catch{setView('preview');status('Fullscreen is unavailable; showing preview-only view.');}};
 $('online-projects').hidden=location.origin!=='https://studio.codingeveryday.com';
-$('online-projects').onclick=async()=>{
+async function openOnline(sharing=false){
   $('web-project-menu').open=false;
   try {
     const {openSharedWorkspace}=await import('./workspace-client.js');
-    openSharedWorkspace({kind:'web',capture:()=>normalize(state),restore:raw=>{
+    openSharedWorkspace({kind:'web',sharing,capture:()=>normalize(state),restore:raw=>{
       const p=profiles.find(x=>x.id===raw?.projectId);if(!p||!validate(raw,p))throw Error('Invalid Web Studio project.');
       const next=normalize(raw,p);if(!canLeave())return false;tutorialsOpen=p!==blankProfile;
       setProject(p,next,false,true);syncLayout();status('Opened online project. Save locally or download a separate backup if needed.');return true;
     }});
   }catch(e){status(e.message);}
-};
+}
+$('online-projects').onclick=()=>openOnline(false);
+$('share-online').onclick=()=>{$('share-options').close();openOnline(true);};
 $('project-help').onclick=()=>{$('web-project-menu').open=false;$('project-help-dialog').showModal();};
 $('close-project-help').onclick=()=>$('project-help-dialog').close();
 $('show-about').onclick=()=>{$('web-project-menu').open=false;if($('project-help-dialog').open)$('project-help-dialog').close();if(!$('about-web').open)$('about-web').showModal();};
