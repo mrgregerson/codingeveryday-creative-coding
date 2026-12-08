@@ -31,3 +31,4 @@ jobs:
       - run: python qa/test_hosted_real_phaser.py
       - run: python qa/test_app_workspace_csp.py
       - run: python qa/test_app_share_popup.py
+      - run: python qa/test_web_share_player.py
