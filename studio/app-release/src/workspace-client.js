@@ -7,8 +7,8 @@ export function openSharedWorkspace({kind,capture,restore,brokerOrigin=LIVE_BROK
  const modal=document.createElement('dialog'),frame=document.createElement('iframe'),status=document.createElement('p'),close=document.createElement('button');
  modal.dataset.cedWorkspace='';modal.setAttribute('aria-label','Online projects');status.setAttribute('role','status');
  status.textContent='Opening your workspace…';close.textContent='Close';close.type='button';
- Object.assign(modal.style,{width:'min(620px,96vw)',maxWidth:'96vw',padding:'.5rem',border:'1px solid #a8b7c8',borderRadius:'8px'});
- Object.assign(frame.style,{width:'100%',height:'min(86dvh,800px)',border:'0',display:'none'});
+ Object.assign(modal.style,{boxSizing:'border-box',width:'min(570px,calc(100vw - 16px))',maxWidth:'calc(100vw - 16px)',maxHeight:'calc(100dvh - 16px)',minWidth:'0',padding:'4px',border:'1px solid #a8b7c8',borderRadius:'8px',background:'#f2f6fa',overflow:'hidden'});
+ Object.assign(frame.style,{width:'100%',height:'min(620px,calc(100dvh - 26px))',border:'0',borderRadius:'5px',display:'none'});
  frame.title='CodingEveryday online projects';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');frame.referrerPolicy='no-referrer';
  modal.append(status,close,frame);
  let ready=false,closed=false,busy=false,lastId=0,failedState=false,timer=null,retry=null;
@@ -22,6 +22,8 @@ export function openSharedWorkspace({kind,capture,restore,brokerOrigin=LIVE_BROK
    if(d?.protocol===PROTOCOL&&d.type==='broker-loaded'&&!ready){send('init',{kind});return}
    if(!validEnvelope(event,frame.contentWindow,brokerOrigin,nonce))return;
    if(d.type==='ready'&&!ready){ready=true;stopHandshake();status.hidden=true;close.hidden=true;frame.style.display='block';return}
+   // Accept bounded layout-only messages from the already verified broker.
+   if(d.type==='size'&&ready){if(Number.isSafeInteger(d.height)&&d.height>=100&&d.height<=20000)frame.style.height='min('+d.height+'px,calc(100dvh - 26px))';return}
    if(d.type==='unavailable'){failed(d.reason);return}
    if(d.type==='closed'&&!busy){cleanup();return}
    if(!ready||busy||!['capture','restore'].includes(d.type)||!validRequestId(d.id)||d.id<=lastId)return;
