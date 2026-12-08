@@ -12,6 +12,7 @@ try:
   browser=pw.chromium.launch(headless=True)
   context=browser.new_context(accept_downloads=True,viewport={'width':1440,'height':900})
   page=context.new_page()
+  page.on('pageerror', lambda error: print('Browser page error:',error))
   page.goto('http://127.0.0.1:'+str(server.server_port)+'/',wait_until='load')
   # Web Studio opens a blank website by design. Select a guided Phaser project first.
   page.locator('#toggle-tutorials').click()
@@ -23,7 +24,7 @@ try:
   page.wait_for_function('!document.getElementById("smoke").disabled',timeout=30000)
   original=page.locator('#code').input_value()
   page.locator('#smoke').click()
-  page.wait_for_function('document.getElementById("status").textContent.includes("game canvas created")',timeout=16000)
+  page.wait_for_function('document.getElementById("console").textContent.includes("ready: Phaser game canvas created.")',timeout=16000)
   assert page.locator('#code').input_value()==original
   page.wait_for_function('document.getElementById("console").textContent.includes("Engine test scene created")',timeout=16000)
   if page.locator('#runtimePanel').evaluate('(el) => el.open'):
@@ -33,7 +34,7 @@ try:
    page.locator('#nav button').nth(i).click()
    page.locator('#code').fill(source.replace('new Phaser.Game(config);','(window as any).__qaGame = new Phaser.Game(config);'))
    page.locator('#run').click()
-   page.wait_for_function('document.getElementById("status").textContent.includes("game canvas created")',timeout=16000)
+   page.wait_for_function('document.getElementById("console").textContent.includes("ready: Phaser game canvas created.")',timeout=16000)
    f=page.frame_locator('iframe')
    f.locator('canvas').wait_for()
    assert f.locator('canvas').count()>=1
@@ -41,7 +42,7 @@ try:
    print('Real Phaser checkpoint',i+1,'canvas startup passed')
   page.locator('#code').fill(steps[-1].replace('ENDLESS RUNNER','SPACE ADVENTURE'))
   page.locator('#run').click()
-  page.wait_for_function('document.getElementById("status").textContent.includes("game canvas created")',timeout=16000)
+  page.wait_for_function('document.getElementById("console").textContent.includes("ready: Phaser game canvas created.")',timeout=16000)
   saved=page.locator('#code').input_value()
   page.locator('#nav button').nth(0).click()
   assert page.locator('#code').input_value()==saved
