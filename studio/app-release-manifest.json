@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/mrgregerson/codingeveryday-app-studio",
-  "commit": "79864975394606118e4e3e5ee362403c9732b180",
+  "commit": "d4008c23344643f9a1c057c47de040354cab3169",
   "source": "dist/",
   "mount": "/app/",
   "files": {
@@ -101,8 +101,8 @@
       "size": 24156
     },
     "src/workspace-client.js": {
-      "sha": "053d1fbcbabaf93eb504ec13e78ebcd75702b14d",
-      "size": 3347
+      "sha": "e6dce17469a4da26f3c4ff04a0c938129085f40d",
+      "size": 3920
     },
     "src/workspace-protocol.js": {
       "sha": "269767437f786afaababff2aa6d93b0e2bcb7839",

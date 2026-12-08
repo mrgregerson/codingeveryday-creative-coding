@@ -10,16 +10,19 @@ export function openSharedWorkspace({kind,capture,restore,brokerOrigin=LIVE_BROK
  Object.assign(modal.style,{width:'min(620px,96vw)',maxWidth:'96vw',padding:'.5rem',border:'1px solid #a8b7c8',borderRadius:'8px'});
  Object.assign(frame.style,{width:'100%',height:'min(86dvh,800px)',border:'0',display:'none'});
  frame.title='CodingEveryday online projects';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');frame.referrerPolicy='no-referrer';
- modal.append(status,close,frame);document.body.append(modal);
- let ready=false,closed=false,busy=false,lastId=0;
+ modal.append(status,close,frame);
+ let ready=false,closed=false,busy=false,lastId=0,failedState=false,timer=null,retry=null;
  const send=(type,extra={})=>frame.contentWindow?.postMessage({protocol:PROTOCOL,nonce,type,...extra},brokerOrigin);
- function cleanup(){if(closed)return;closed=true;clearTimeout(timer);window.removeEventListener('message',receive);modal.close();modal.remove()}
- function failed(){if(closed)return;ready=false;frame.style.display='none';status.hidden=false;close.hidden=false;status.textContent='Online storage could not be opened. Your local project is unchanged.'}
+ function stopHandshake(){clearTimeout(timer);clearInterval(retry)}
+ function cleanup(){if(closed)return;closed=true;stopHandshake();window.removeEventListener('message',receive);modal.close();modal.remove()}
+ function failed(reason='handshake-timeout'){if(closed)return;stopHandshake();failedState=true;ready=false;frame.style.display='none';status.hidden=false;close.hidden=false;const safe=typeof reason==='string'&&/^(?:handshake-timeout|disabled|api-network|dialog-init|api-http-[0-9]{3})$/.test(reason)?reason:'unknown';status.textContent='Online storage could not be opened ('+safe+'). Your local project is unchanged.'}
  async function receive(event){
-   if(closed||!validEnvelope(event,frame.contentWindow,brokerOrigin,nonce))return;
+   if(closed||failedState||event.source!==frame.contentWindow||event.origin!==brokerOrigin)return;
    const d=event.data;
-   if(d.type==='ready'&&!ready){ready=true;clearTimeout(timer);status.hidden=true;close.hidden=true;frame.style.display='block';return}
-   if(d.type==='unavailable'){clearTimeout(timer);failed();return}
+   if(d?.protocol===PROTOCOL&&d.type==='broker-loaded'&&!ready){send('init',{kind});return}
+   if(!validEnvelope(event,frame.contentWindow,brokerOrigin,nonce))return;
+   if(d.type==='ready'&&!ready){ready=true;stopHandshake();status.hidden=true;close.hidden=true;frame.style.display='block';return}
+   if(d.type==='unavailable'){failed(d.reason);return}
    if(d.type==='closed'&&!busy){cleanup();return}
    if(!ready||busy||!['capture','restore'].includes(d.type)||!validRequestId(d.id)||d.id<=lastId)return;
    lastId=d.id;busy=true;
@@ -31,6 +34,8 @@ export function openSharedWorkspace({kind,capture,restore,brokerOrigin=LIVE_BROK
  }
  window.addEventListener('message',receive);close.onclick=cleanup;
  modal.addEventListener('cancel',e=>{e.preventDefault();if(!ready&&!busy)cleanup()});
- frame.addEventListener('load',()=>{if(!ready&&!closed)send('init',{kind})},{once:true});
- const timer=setTimeout(failed,12000);frame.src=brokerOrigin+'/workspace.html';modal.showModal();
+ frame.addEventListener('load',()=>{if(!ready&&!closed&&!failedState)send('init',{kind})});
+ frame.src=brokerOrigin+'/workspace.html';document.body.append(modal);modal.showModal();
+ retry=setInterval(()=>{if(!ready&&!closed&&!failedState)send('init',{kind})},750);
+ timer=setTimeout(()=>failed(),15000);
 }
