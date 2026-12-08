@@ -1,7 +1,8 @@
 import { makeDesigner } from './designer.js';
 import { makeDataBrowser } from './data.js';
 import { counterCode, createEditor } from './editor.js';
-import { appEventTypes, blankProject, exampleProject } from './model.js';
+import { appEventTypes, blankProject, exampleProject, normalizeProject } from './model.js';
+import { openSharedWorkspace } from './workspace-client.js';
 import { applyRuntimeUpdate, makePreview } from './preview.js';
 import { downloadProject, exportApp, readProject, savedProjects, saveProject, workerUrl } from './projects.js';
 import { makeRunner } from './runner.js';
@@ -25,6 +26,7 @@ root.innerHTML = `
           <button id="example">Click Counter example</button>
         </div>
       </details>
+      <button id="online-projects" type="button" hidden>Online projects</button>
       <button id="export" title="Download a playable HTML app">Export HTML</button>
       <button id="project-help" type="button" title="Help with saving and sharing" aria-label="Help with saving and sharing">?</button>
     </div>
@@ -108,7 +110,7 @@ function openStudio() {
          <dt>Save locally</dt><dd>Keep your code, screens, images and design-time data in this browser. Save often while working.</dd>
          <dt>Local files</dt><dd>Open from this browser, import a project file, or download an editable backup (.cedapp.json). Keep backups outside the browser.</dd>
          <dt>Export HTML</dt><dd>Download one interactive HTML file. Open it in a browser to use your app without the editor. Send the file or use an approved website host to share it. This does not create an online link.</dd>
-         <dt>Online projects and play links</dt><dd>Shared online storage is being adapted for App Studio. For now, use local saves, backups and HTML export.</dd>
+         <dt>Online projects</dt><dd>The hosted shared workspace uses the same recovery file and combined storage as Game and Web Studio. Keep a local backup. Play links for App Studio are not available yet; use Export HTML.</dd>
        </dl>
        <p><button id="about" type="button">About App Studio and licenses</button></p>
        <button id="close-project-help" type="button">Close</button>
@@ -363,6 +365,15 @@ function openStudio() {
       const next = await readProject(file);
       if (replaceProject(next, false)) status('Project imported.');
     } catch (error) { status(error.message); }
+  });
+  const online = get('online-projects');
+  online.hidden = location.origin !== 'https://studio.codingeveryday.com';
+  click('online-projects', () => {
+    get('project-menu').open = false;
+    try {
+      openSharedWorkspace({kind:'app', capture:() => normalizeProject(JSON.parse(projectSnapshot())),
+        restore:raw => { const next=normalizeProject(raw); if(!replaceProject(next))return false; status('Opened online project. Save locally or download a separate backup if needed.'); return true; }});
+    } catch(error) { status(error.message); }
   });
   click('project-help', () => { get('project-menu').open = false; get('project-help-dialog').showModal(); });
   click('close-project-help', () => get('project-help-dialog').close());

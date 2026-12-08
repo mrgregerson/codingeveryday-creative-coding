@@ -11,7 +11,7 @@ let compiler,license,notices;
 try {if(require('typescript').version!=='5.8.3')throw Error('Compiler version mismatch'); compiler=new URL('lib/typescript.js',tsDir);license=new URL('LICENSE.txt',tsDir);notices=new URL('ThirdPartyNoticeText.txt',tsDir);await stat(compiler);}
 catch(e){if(process.env.STUDIO_USE_LOCAL_COMPILER!=='1')throw e; if(require('./libs/typescript.js').version!=='5.8.3')throw Error('Local TypeScript mismatch');compiler='libs/typescript.js';license='libs/TypeScript-LICENSE.txt';notices='libs/TypeScript-ThirdPartyNotice.txt';}
 await rm('dist',{recursive:true,force:true});await mkdir('dist/libs',{recursive:true});
-for(const f of ['index.html','studio.css','studio.js','lessons.js','phaser-lessons.js','phaser-runtime.js','_headers'])await copyFile(f,'dist/'+f);
+for(const f of ['index.html','studio.css','studio.js','workspace-client.js','workspace-protocol.js','lessons.js','phaser-lessons.js','phaser-runtime.js','_headers'])await copyFile(f,'dist/'+f);
 for(const f of ['phaser.min.js','Phaser-LICENSE.txt'])await copyFile('libs/'+f,'dist/libs/'+f);
 await copyFile(compiler,'dist/libs/typescript.js');await copyFile(license,'dist/libs/TypeScript-LICENSE.txt');await copyFile(notices,'dist/libs/TypeScript-ThirdPartyNotice.txt');
 console.log('Studio 0.4 static dist built with verified Phaser and TypeScript 5.8.3.');

@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/mrgregerson/codingeveryday-app-studio",
-  "commit": "fb71a3194e1fb23986b2051ddc50aae11f3ea555",
+  "commit": "79864975394606118e4e3e5ee362403c9732b180",
   "source": "dist/",
   "mount": "/app/",
   "files": {
@@ -53,8 +53,8 @@
       "size": 1092
     },
     "src/main.js": {
-      "sha": "bcb020cae76dbbef95a7f40c8990b7a046a5da93",
-      "size": 17069
+      "sha": "184bd528408727d6a061a18ce31d3727ed9ddde9",
+      "size": 17853
     },
     "src/model.js": {
       "sha": "d68ac75b06ffa05adf6fdd937f5e1f393e07d542",
@@ -99,6 +99,14 @@
     "src/worker.js": {
       "sha": "45c28cbf0aa96fbd80ea98a3e8e99066f7a3de5b",
       "size": 24156
+    },
+    "src/workspace-client.js": {
+      "sha": "053d1fbcbabaf93eb504ec13e78ebcd75702b14d",
+      "size": 3347
+    },
+    "src/workspace-protocol.js": {
+      "sha": "269767437f786afaababff2aa6d93b0e2bcb7839",
+      "size": 776
     },
     "vendor/ace.js": {
       "sha": "1f69aa9d1a56e3f50d102b0354030dfaaae0895d",

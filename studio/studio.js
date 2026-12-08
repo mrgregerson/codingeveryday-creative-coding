@@ -144,6 +144,18 @@ $('debug-console-tab').onclick=()=>debugTab(false);
 $('debug-network-tab').onclick=()=>debugTab(true);
 $('inspect-element').onclick=()=>{if(!frame){status('Run your project before inspecting elements.');return;}setInspector($('inspect-element').getAttribute('aria-pressed')!=='true');};
 $('fullscreen-preview').onclick=async()=>{if(document.fullscreenElement){await document.exitFullscreen();return;}try{if(!$('preview-pane').requestFullscreen)throw Error('Unavailable');await $('preview-pane').requestFullscreen();}catch{setView('preview');status('Fullscreen is unavailable; showing preview-only view.');}};
+$('online-projects').hidden=location.origin!=='https://studio.codingeveryday.com';
+$('online-projects').onclick=async()=>{
+  $('web-project-menu').open=false;
+  try {
+    const {openSharedWorkspace}=await import('./workspace-client.js');
+    openSharedWorkspace({kind:'web',capture:()=>normalize(state),restore:raw=>{
+      const p=profiles.find(x=>x.id===raw?.projectId);if(!p||!validate(raw,p))throw Error('Invalid Web Studio project.');
+      const next=normalize(raw,p);if(!canLeave())return false;tutorialsOpen=p!==blankProfile;
+      setProject(p,next,false,true);syncLayout();status('Opened online project. Save locally or download a separate backup if needed.');return true;
+    }});
+  }catch(e){status(e.message);}
+};
 $('project-help').onclick=()=>{$('web-project-menu').open=false;$('project-help-dialog').showModal();};
 $('close-project-help').onclick=()=>$('project-help-dialog').close();
 $('show-about').onclick=()=>{$('web-project-menu').open=false;if($('project-help-dialog').open)$('project-help-dialog').close();if(!$('about-web').open)$('about-web').showModal();};
