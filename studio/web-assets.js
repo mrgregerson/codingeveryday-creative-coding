@@ -28,6 +28,7 @@ function filter(entries,query,category){
 // This exact function runs in the isolated preview or exported HTML, never the editor origin.
 function installPreviewAssets(doc,css,files){
  const lookup=Object.assign(Object.create(null),files||{});
+ if(!Object.keys(lookup).length)return css;
  function resolve(path){const key=String(path).replace(/^\.\//,'');return Object.hasOwn(lookup,key)?lookup[key]:String(path);}
  function assetURL(path){const key=String(path).replace(/^\.\//,'');if(!Object.hasOwn(lookup,key))throw Error('Project asset not found: '+key);return lookup[key];}
  Object.defineProperty(window,'assetURL',{value:assetURL,writable:false,configurable:false});
