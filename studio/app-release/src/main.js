@@ -126,7 +126,7 @@ function openStudio() {
          <dt>Save locally</dt><dd>Keep your code, screens, images and design-time data in this browser. Save often while working.</dd>
          <dt>Local files</dt><dd>Open from this browser, import a project file, or download an editable backup (.cedapp.json). Keep backups outside the browser.</dd>
          <dt>Share</dt><dd>Download a working HTML file or create an online link to a saved app. Online recipients can use the app without an editor or account; anyone with the link can inspect its contents. Download HTML uses your current editor, while online sharing uses the selected saved revision.</dd>
-         <dt>Online projects</dt><dd>The hosted shared workspace uses the same recovery file and combined storage as Game and Web Studio. Keep a local backup. Share online links only for nonpersonal projects; links expire or stop working when the saved version changes or is revoked.</dd>
+         <dt>Online projects</dt><dd>The hosted shared workspace uses the same recovery file and combined storage as Game and Web Studio. Keep a local backup. Online App Studio supports PNG images up to 512 × 512, up to 60 images and 4 million total pixels, subject to storage limits. Library images are prepared for this format; custom uploads may need conversion. Share online links only for nonpersonal projects; links expire or stop working when the saved version changes or is revoked.</dd>
        </dl>
        <p><button id="about" type="button">About App Studio and licenses</button></p>
        <button id="close-project-help" type="button">Close</button>
@@ -139,6 +139,7 @@ function openStudio() {
         <li><a href="${home}licenses/Code.org-NOTICE.txt">Code.org attribution</a> and <a href="${home}licenses/Code.org.txt">license</a></li>
         <li><a href="${home}licenses/Droplet.txt">Droplet license</a></li>
         <li><a href="${home}licenses/JS-Interpreter.txt">JS-Interpreter license</a></li>
+        <li>Image library artwork from <a href="https://kenney.nl/assets" target="_blank" rel="noopener noreferrer">Kenney</a> (CC0 1.0). <a href="${home}asset-library/CREDITS.txt" target="_blank" rel="noopener">Artwork credits and license information</a>.</li>
       </ul>
       <button id="close-about">Close</button>
     </dialog>`;

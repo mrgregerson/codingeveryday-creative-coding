@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/mrgregerson/codingeveryday-app-studio",
-  "commit": "04a3276bfbdd2943869afba1cc1873f24ae0c1b9",
-  "source": "dist/",
+  "commit": "37afbd0d6430ca888275a7b580e7e2ad1bcebb0d",
+  "source": "dist/ editor-only; asset-library/ packed for transfer",
   "mount": "/app/",
   "files": {
     "COMMANDS.md": {
@@ -41,8 +41,8 @@
       "size": 8435
     },
     "src/designer.js": {
-      "sha": "db6b504adfc27230cef6cc9bbacf78c7b45a061c",
-      "size": 10756
+      "sha": "374fbf9cfbbaea60db6a4d20b0c2901a1b579eb5",
+      "size": 12425
     },
     "src/editor.js": {
       "sha": "517927cdc41f1db718faa04be66ebec70802bf25",
@@ -53,8 +53,8 @@
       "size": 1092
     },
     "src/main.js": {
-      "sha": "57c63a3c03f5bb0e7b77a02b3f26ca72869daae0",
-      "size": 19954
+      "sha": "0cc7dfd78fc6af717e33f731c524ac66e09a3a19",
+      "size": 20424
     },
     "src/model.js": {
       "sha": "d68ac75b06ffa05adf6fdd937f5e1f393e07d542",
@@ -73,8 +73,8 @@
       "size": 11774
     },
     "src/projects.js": {
-      "sha": "2b3a03b168c2c824a84241b943481345dd2e1bf5",
-      "size": 3571
+      "sha": "1c00871a17c3093df88ce9bf6ca244103a21ca93",
+      "size": 3738
     },
     "src/runner.js": {
       "sha": "18b41a11ef745ad5beecb4155a8856b5ca735b03",
@@ -85,8 +85,8 @@
       "size": 3567
     },
     "src/theme.css": {
-      "sha": "26f8452c3e1a293574434f7de0813f8576c1b4d3",
-      "size": 37161
+      "sha": "22a907385a26fae4a773ec1fb2df1f1c2a88979a",
+      "size": 38922
     },
     "src/toolbox.js": {
       "sha": "fe4335403c64474e1ad599cd13c80bb481b67cea",
@@ -139,6 +139,19 @@
     "vendor/theme-textmate.js": {
       "sha": "7deba509498b7e8c0f34c02f759d477a99c3e32c",
       "size": 2931
+    },
+    "src/image-library.js": {
+      "sha": "8ffdc63092f1f7f464aaeeb663c8310fa01dcc20",
+      "size": 5151
+    },
+    "asset-library.bundle.gz": {
+      "sha": "bcd90bc85c0c91b4dcf34b5430ce4982fa470ce8",
+      "size": 1133920
     }
+  },
+  "packedLibrary": {
+    "path": "asset-library.bundle.gz",
+    "sha256": "01427e0434ee63d6ba89d70a78285bb48b57bbd7c1cb6820f343ed2d408725a0",
+    "files": 322
   }
 }

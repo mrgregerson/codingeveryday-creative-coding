@@ -1,9 +1,13 @@
 import { changeProperty, component, stageSize, tools, validId, validImage } from './model.js';
+import {makeImageLibrary} from './image-library.js';
 
 export function makeDesigner({ stage, panel, project, screen, redraw, status, insertEvent }) {
   let selected = '';
   let enabled = false;
   let view = 'properties';
+  const imageLibrary=makeImageLibrary();
+  function currentTarget(){const page=screen();return page?.elements.find(item=>item.id===selected)||page;}
+  function isCurrent(target,owner){return enabled&&view==='properties'&&project()===owner&&currentTarget()===target;}
   panel.innerHTML = `
     <aside class="mode-sidebar" aria-label="Design toolbox">
       <h2 class="panel-heading">Design Toolbox</h2>
@@ -131,12 +135,28 @@ export function makeDesigner({ stage, panel, project, screen, redraw, status, in
   }
 
   function imageField(target) {
-    const input = field(props, 'Image', 'file', '', (_, fileInput) => {
-      const file = fileInput.files[0];
-      if (!file) return;
+    const owner=project();
+    const label=target===screen()?'Screen background image':'Component image';
+    const section=document.createElement('section');section.className='design-image-field';
+    const heading=document.createElement('h3');heading.textContent=label;section.append(heading);
+    if(target.image){const thumb=document.createElement('img');thumb.className='design-image-thumb';thumb.src=target.image;thumb.alt='Current image';section.append(thumb);}
+    const controls=document.createElement('div');controls.className='design-image-actions';section.append(controls);
+    const browse=button('Choose from library',()=>{
+      if(!isCurrent(target,owner))return;
+      imageLibrary.open({targetLabel:label,preferredCategory:target===screen()?'Backgrounds':'',
+        apply(data,name){
+          if(!isCurrent(target,owner))throw Error('Selection changed. Reopen the image library.');
+          if(!validImage(data))throw Error('Unsupported image.');
+          target.image=data;redraw();status('Added '+name+'. Save locally or download a backup.');
+        }});
+    });browse.setAttribute('aria-haspopup','dialog');controls.append(browse);
+    const input = field(section, 'Upload image', 'file', '', (_, fileInput) => {
+      const file = fileInput.files[0];fileInput.value='';
+      if (!file||!isCurrent(target,owner)) return;
       if (file.size > 1_000_000) return status('Choose an image smaller than 1 MB.');
       const reader = new FileReader();
       reader.onload = () => {
+        if(!isCurrent(target,owner))return;
         if (!validImage(reader.result)) return status('Choose a PNG, JPEG, WebP or GIF image.');
         target.image = reader.result;
         redraw();
@@ -145,7 +165,8 @@ export function makeDesigner({ stage, panel, project, screen, redraw, status, in
       reader.readAsDataURL(file);
     });
     input.accept = 'image/png,image/jpeg,image/webp,image/gif';
-    if (target.image) props.append(button('Remove image', () => { target.image = ''; redraw(); }));
+    if (target.image) controls.append(button('Remove image', () => { if(isCurrent(target,owner)){target.image = ''; redraw();} }));
+    props.append(section);
   }
 
   function update() {
@@ -233,7 +254,7 @@ export function makeDesigner({ stage, panel, project, screen, redraw, status, in
     }, 'button danger'));
   }
   return { update, move, select, selected: () => selected,
-    enable: value => { enabled = value; },
+    enable: value => { enabled = value; if(!enabled)imageLibrary.close(); },
     clear: () => { selected = ''; }
   };
 }

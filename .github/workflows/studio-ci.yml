@@ -1,7 +1,7 @@
 name: Studio build and Phaser smoke test
 on:
   push:
-    branches: [studio-webapp-v04]
+    branches: [studio-webapp-v04, assets/app-library-release]
     paths: ['studio/**', '.github/workflows/studio-ci.yml']
   pull_request:
     paths: ['studio/**', '.github/workflows/studio-ci.yml']
@@ -31,4 +31,5 @@ jobs:
       - run: python qa/test_hosted_real_phaser.py
       - run: python qa/test_app_workspace_csp.py
       - run: python qa/test_app_share_popup.py
+      - run: python qa/test_app_asset_library.py
       - run: python qa/test_web_share_player.py

@@ -50,8 +50,8 @@ export async function exportApp(project) {
     if (!response.ok) throw new Error('An export resource is unavailable.');
     return response.text();
   };
-  const [runtime, worker, styles, license] = await Promise.all([
-    get('../export-runtime.js'), get('../runtime-worker.js'), get('./preview.css'), get('../licenses/JS-Interpreter.txt')
+  const [runtime, worker, styles, license, credits] = await Promise.all([
+    get('../export-runtime.js'), get('../runtime-worker.js'), get('./preview.css'), get('../licenses/JS-Interpreter.txt'), get('../asset-library/CREDITS.txt')
   ]);
   const escapedName = safe.name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   download(`<!doctype html><html lang="en"><meta charset="utf-8">
@@ -65,7 +65,7 @@ main{max-width:320px;margin:auto}h1{overflow-wrap:anywhere}#message{color:#90293
 </style>
 <main><h1>${escapedName}</h1><div class="stage-frame"><div id="stage"></div></div>
 <p><button id="restart" type="button">Restart app</button></p><p id="message" role="status"></p>
-<details><summary>Runtime license</summary><pre>${license.replaceAll('&','&amp;').replaceAll('<','&lt;')}</pre></details></main>
+<details><summary>Runtime license</summary><pre>${license.replaceAll('&','&amp;').replaceAll('<','&lt;')}</pre></details><details><summary>Artwork credits</summary><pre>${credits.replaceAll('&','&amp;').replaceAll('<','&lt;')}</pre></details></main>
 <script type="application/json" id="project-data">${pack(safe)}</script>
 <script type="application/json" id="worker-source">${pack(worker)}</script>
 <script>${runtime.replaceAll('</script', '<\\/script')}</script></html>`,

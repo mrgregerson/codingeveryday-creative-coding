@@ -1,7 +1,9 @@
-import { cp, readdir, readFile, lstat, appendFile } from 'node:fs/promises';
+import { cp, readdir, readFile, lstat, appendFile, rm } from 'node:fs/promises';
 import { join, resolve, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
+
+import { installAppLibrary } from './app-library-build.mjs';
 
 // Publish a pinned, editor-only App Studio release. Keep development repositories independent.
 export async function publishAppStudio(release = fileURLToPath(new URL('./app-release/', import.meta.url)), output = fileURLToPath(new URL('./dist/', import.meta.url)), manifest = null) {
@@ -36,6 +38,14 @@ export async function publishAppStudio(release = fileURLToPath(new URL('./app-re
   }
   await lstat(join(out, 'index.html'));
   await cp(root, join(out, 'app'), {recursive:true, errorOnExist:true, force:false});
+  if(manifest.packedLibrary){
+    const packed=manifest.packedLibrary;
+    if(packed.path!=='asset-library.bundle.gz'||!manifest.files[packed.path]||packed.files!==322)throw Error('Invalid packed App image library manifest.');
+    const source=new URL('./asset-library.bundle.gz',pathToFileURL(join(root,'index.html')));
+    if(createHash('sha256').update(await readFile(source)).digest('hex')!==packed.sha256)throw Error('Packed App library checksum mismatch.');
+    await installAppLibrary(source,pathToFileURL(join(out,'app','asset-library')+sep));
+    await rm(join(out,'app',packed.path));
+  }
   const headerPath = join(out, '_headers');
   const headers = await readFile(headerPath, 'utf8');
   if (headers.includes('/app/runtime-worker.js')) throw Error('Duplicate App Studio worker header rule.');
