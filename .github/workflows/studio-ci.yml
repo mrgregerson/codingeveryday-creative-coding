@@ -1,7 +1,7 @@
 name: Studio build and Phaser smoke test
 on:
   push:
-    branches: [studio-webapp-v04, assets/app-library-release]
+    branches: [studio-webapp-v04, assets/app-library-release, assets/web-library-integration]
     paths: ['studio/**', '.github/workflows/studio-ci.yml']
   pull_request:
     paths: ['studio/**', '.github/workflows/studio-ci.yml']
@@ -21,7 +21,9 @@ jobs:
           cache: npm
           cache-dependency-path: studio/package-lock.json
       - run: npm ci
+      - run: node --check studio.js && node --check web-assets.js && node --check web-asset-picker.js
       - run: npm test
+      - run: node --test qa/test_web_assets.mjs
       - run: npm run build
       - uses: actions/setup-python@v5
         with:
@@ -33,3 +35,4 @@ jobs:
       - run: python qa/test_app_share_popup.py
       - run: python qa/test_app_asset_library.py
       - run: python qa/test_web_share_player.py
+      - run: python qa/test_web_asset_library.py
