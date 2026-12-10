@@ -19,13 +19,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Resolve exact direct dependencies and generate trial lockfile
-        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Verify exact lockfile and install reproducibly
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
       - name: Record dependency inventory and lockfile evidence
         run: |
           npm ls --all --json > dependency-tree.json
           sha256sum package-lock.json
-          node -e "const l=require('./package-lock.json');if(Object.keys(l.packages).some(k=>k && l.packages[k].resolved && !l.packages[k].resolved.startsWith('https://registry.npmjs.org/')))throw Error('Unexpected registry');console.log('LOCKFILE_BASE64='+require('fs').readFileSync('package-lock.json').toString('base64'))"
+          node -e "const l=require('./package-lock.json');if(Object.keys(l.packages).some(k=>k && l.packages[k].resolved && !l.packages[k].resolved.startsWith('https://registry.npmjs.org/')))throw Error('Unexpected registry')"
       - name: Build
         run: |
           npm run build
