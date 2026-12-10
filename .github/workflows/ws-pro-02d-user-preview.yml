@@ -1,0 +1,76 @@
+name: WS-PRO-02D local preview candidate
+on:
+  push:
+    branches: [experiment/ws-pro-02d-user-preview]
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-02d-user-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/experiment/ws-pro-02d-user-preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify pinned dependencies
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
+          npm ls --all --json > dependency-tree.json
+          npm audit --omit=dev --json > runtime-audit.json || true
+      - name: Build and attach notices
+        run: |
+          npm run build
+          mkdir -p dist/licenses/monaco-editor dist/licenses/ace-builds
+          for pkg in monaco-editor ace-builds; do
+            find "node_modules/$pkg" -maxdepth 1 -type f \( -iname 'license*' -o -iname '*notice*' -o -iname 'copying*' \) -exec cp {} "dist/licenses/$pkg/" \;
+            find "dist/licenses/$pkg" -maxdepth 1 -type f -iname 'license*' | grep -q .
+          done
+          cp USER-TEST.md dist/READ-ME-FIRST.md
+          cp package-lock.json dist/package-lock.json
+          printf '%s\n' "$GITHUB_SHA" > dist/BUILD-COMMIT.txt
+          (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum) > file-manifest.sha256
+      - name: Install test browser
+        run: npx playwright install --with-deps chromium
+      - name: Test exact candidate
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          npm test
+          node accept.mjs
+          (cd dist && sha256sum -c ../file-manifest.sha256)
+      - name: Package verified static files
+        run: |
+          cp file-manifest.sha256 dist/FILE-MANIFEST.sha256
+          (cd dist && zip -q -r ../ws-pro-02d-editor-lab.zip .)
+          sha256sum ws-pro-02d-editor-lab.zip > archive.sha256
+      - name: Upload user preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-pro-02d-local-editor-lab
+          path: |
+            experiments/ws-pro-02/ws-pro-02d-editor-lab.zip
+            experiments/ws-pro-02/archive.sha256
+          if-no-files-found: error
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-pro-02d-acceptance-evidence
+          path: |
+            experiments/ws-pro-02/editor-report.json
+            experiments/ws-pro-02/acceptance-report.json
+            experiments/ws-pro-02/*.png
+            experiments/ws-pro-02/file-manifest.sha256
+            experiments/ws-pro-02/dependency-tree.json
+            experiments/ws-pro-02/runtime-audit.json
+            experiments/ws-pro-02/server.log
+          if-no-files-found: warn
