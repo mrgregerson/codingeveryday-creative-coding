@@ -1,0 +1,32 @@
+const start=performance.now();
+const fixture=Object.freeze({'index.html':'<!doctype html>\n<html lang="en">\n<head><title>School Club</title><link rel="stylesheet" href="style.css"></head>\n<body><h1>Maker Club</h1><button id="join">Join</button><script src="script.js"></script></body>\n</html>','style.css':'body { font-family: system-ui; }\nh1 { color: steelblue; }','script.js':'const button = document.querySelector("#join");\nbutton.addEventListener("click", () => { button.textContent = "Welcome!"; });'});
+const host=document.querySelector('#host'),status=document.querySelector('#status');
+const mode={ 'index.html':'html','style.css':'css','script.js':'javascript' };
+const choice=new URLSearchParams(location.search).get('engine')||'plain';
+const engine=['plain','ace','monaco'].includes(choice)?choice:'plain';
+let files={...fixture},active='index.html',adapter,dark=false,workers=0,epoch=0;
+async function plain(){
+ const el=document.createElement('textarea');el.setAttribute('aria-label','Source code');el.spellcheck=false;host.replaceChildren(el);let name;
+ return {open(n){name=n;el.value=files[n]},read(){return el.value},write(v){el.value=v;files[name]=v},undo(){return false},theme(d){el.style.background=d?'#1e1e1e':'white';el.style.color=d?'white':'black'},format(){return false},dispose(){el.remove()},count(){return 0}};
+}
+async function aceAdapter(){
+ const imported=await import('ace-builds/src-noconflict/ace.js');const ace=imported.default||window.ace;
+ await import('ace-builds/src-noconflict/mode-html.js');await import('ace-builds/src-noconflict/mode-css.js');await import('ace-builds/src-noconflict/mode-javascript.js');await import('ace-builds/src-noconflict/theme-chrome.js');await import('ace-builds/src-noconflict/theme-monokai.js');await import('ace-builds/src-noconflict/ext-language_tools.js');
+ const workerUrls=await Promise.all([import('ace-builds/src-noconflict/worker-html.js?url'),import('ace-builds/src-noconflict/worker-css.js?url'),import('ace-builds/src-noconflict/worker-javascript.js?url')]);for(const [i,l] of ['html','css','javascript'].entries())ace.config.setModuleUrl('ace/mode/'+l+'_worker',workerUrls[i].default);ace.config.set('loadWorkerFromBlob',false);
+ const ed=ace.edit(host);ed.setOptions({enableBasicAutocompletion:true,enableLiveAutocompletion:true,fontSize:14,showPrintMargin:false});ed.setTheme('ace/theme/chrome');let sessions=new Map();
+ return {open(n){if(!sessions.has(n)){const s=ace.createEditSession(files[n],'ace/mode/'+mode[n]);s.setUseWrapMode(false);sessions.set(n,s)}ed.setSession(sessions.get(n));ed.resize()},read(){return ed.getValue()},write(v){const s=ed.session;s.replace(s.getDocument().getAllLines().length?{start:{row:0,column:0},end:{row:s.getLength()-1,column:s.getLine(s.getLength()-1).length}}:{start:{row:0,column:0},end:{row:0,column:0}},v)},undo(){ed.undo();return true},theme(d){ed.setTheme(d?'ace/theme/monokai':'ace/theme/chrome')},format(){return false},dispose(){ed.destroy();for(const s of sessions.values())s.destroy();sessions.clear();host.replaceChildren()},count(){return sessions.size}};
+}
+async function monacoAdapter(){
+ const monaco=await import('monaco-editor');
+ const constructors=await Promise.all([import('monaco-editor/esm/vs/editor/editor.worker?worker'),import('monaco-editor/esm/vs/language/html/html.worker?worker'),import('monaco-editor/esm/vs/language/css/css.worker?worker'),import('monaco-editor/esm/vs/language/typescript/ts.worker?worker')]);
+ self.MonacoEnvironment={getWorker(_,label){workers++;return new constructors[label==='html'?1:label==='css'?2:label==='javascript'||label==='typescript'?3:0].default()}};
+ const ed=monaco.editor.create(host,{model:null,automaticLayout:true,minimap:{enabled:false},fontSize:14,ariaLabel:'Source code',theme:'vs',tabSize:2});const models=new Map(),views=new Map();let current;
+ return {open(n){if(current)views.set(current,ed.saveViewState());if(!models.has(n))models.set(n,monaco.editor.createModel(files[n],mode[n],monaco.Uri.parse('file:///fixture-'+epoch+'/'+n)));ed.setModel(models.get(n));current=n;if(views.has(n))ed.restoreViewState(views.get(n));ed.layout()},read(){return ed.getValue()},write(v){ed.pushUndoStop();ed.executeEdits('lab',[{range:ed.getModel().getFullModelRange(),text:v}]);ed.pushUndoStop()},undo(){ed.trigger('lab','undo',null);return true},theme(d){monaco.editor.setTheme(d?'vs-dark':'vs')},async format(){const a=ed.getAction('editor.action.formatDocument');if(!a?.isSupported())return false;await a.run();return true},dispose(){ed.dispose();for(const m of models.values())m.dispose();models.clear();host.replaceChildren()},count(){return models.size},markers(){return monaco.editor.getModelMarkers({resource:ed.getModel().uri}).map(m=>({message:m.message,line:m.startLineNumber}))}};
+}
+function flush(){if(adapter)files[active]=adapter.read()}
+function open(n){flush();active=n;adapter.open(n);for(const b of document.querySelectorAll('[data-file]'))b.setAttribute('aria-current',String(b.dataset.file===n));status.textContent=engine+' · '+n}
+async function init(){adapter=await ({plain,ace:aceAdapter,monaco:monacoAdapter}[engine])();adapter.open(active);open(active)}
+try{await init();window.lab={engine,readyMs:performance.now()-start,open,read:()=>adapter.read(),write:v=>adapter.write(v),undo:()=>adapter.undo(),format:()=>adapter.format(),count:()=>adapter.count(),markers:()=>adapter.markers?.()||[],workers:()=>workers,files:()=>{flush();return {...files}},reset:async()=>{adapter.dispose();files={...fixture};active='index.html';epoch++;await init()}};document.documentElement.dataset.ready='true';
+for(const b of document.querySelectorAll('[data-file]'))b.onclick=()=>open(b.dataset.file);
+document.querySelector('#reset').onclick=()=>window.lab.reset();document.querySelector('#theme').onclick=()=>adapter.theme(dark=!dark);document.querySelector('#undo').onclick=()=>{if(!adapter.undo())status.textContent='Use browser undo in the plain editor';};document.querySelector('#format').onclick=async()=>{status.textContent=await adapter.format()?'Formatted '+active:'Formatting not implemented for '+engine};document.querySelector('#download').onclick=()=>{flush();const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(files,null,2)],{type:'application/json'}));a.href=url;a.download='school-club-source.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+}catch(e){status.textContent='Editor load failed: '+e.message;throw e}
