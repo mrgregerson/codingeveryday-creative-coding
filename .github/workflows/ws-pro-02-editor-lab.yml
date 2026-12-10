@@ -1,0 +1,46 @@
+name: WS-PRO-02 editor lab
+on:
+  push:
+    branches: [experiment/ws-pro-02-editors]
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-02-editor-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  editor-lab:
+    if: github.ref == 'refs/heads/experiment/ws-pro-02-editors'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve exact direct dependencies and generate trial lockfile
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Record dependency inventory
+        run: npm ls --all --json > dependency-tree.json
+      - name: Build
+        run: npm run build
+      - name: Install test browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser smoke test
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          npm test
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-pro-02-editor-evidence
+          path: |
+            experiments/ws-pro-02/editor-report.json
+            experiments/ws-pro-02/*.png
+            experiments/ws-pro-02/package-lock.json
+            experiments/ws-pro-02/dependency-tree.json
+            experiments/ws-pro-02/server.log
+          if-no-files-found: warn
