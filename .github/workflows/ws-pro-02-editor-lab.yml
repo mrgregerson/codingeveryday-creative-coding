@@ -9,7 +9,7 @@ permissions:
 jobs:
   editor-lab:
     if: github.ref == 'refs/heads/experiment/ws-pro-02-editors'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
@@ -21,10 +21,17 @@ jobs:
           node-version: '22'
       - name: Resolve exact direct dependencies and generate trial lockfile
         run: npm install --ignore-scripts --no-audit --no-fund
-      - name: Record dependency inventory
-        run: npm ls --all --json > dependency-tree.json
+      - name: Record dependency inventory and lockfile evidence
+        run: |
+          npm ls --all --json > dependency-tree.json
+          sha256sum package-lock.json
+          node -e "const l=require('./package-lock.json');if(Object.keys(l.packages).some(k=>k && l.packages[k].resolved && !l.packages[k].resolved.startsWith('https://registry.npmjs.org/')))throw Error('Unexpected registry');console.log('LOCKFILE_BASE64='+require('fs').readFileSync('package-lock.json').toString('base64'))"
       - name: Build
-        run: npm run build
+        run: |
+          npm run build
+          du -sb dist
+          find dist -type f | wc -l
+          find dist -type f -size +500k -printf '%s %P\n' | sort -nr
       - name: Install test browser
         run: npx playwright install --with-deps chromium
       - name: Browser smoke test
