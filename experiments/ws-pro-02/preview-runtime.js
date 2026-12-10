@@ -60,11 +60,11 @@ export function makePreview(files,token){
  return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveRoot.toString()+');<\/script></body></html>';
 }
 export function createPreview(host,onMessage){
- let frame=null,token='',timer=null,loads=0;
+ let frame=null,token='',timer=null,loads=0,received=0;
  function stop(){clearTimeout(timer);timer=null;if(frame)frame.remove();frame=null;token='';host.replaceChildren()}
  function receive(e){const d=e.data;if(!frame||e.source!==frame.contentWindow||e.origin!=='null'||!d||d.wspro!==token||!['ready','log','info','warn','error','network'].includes(d.kind)||typeof d.message!=='string')return;
-  if(d.kind==='ready'){clearTimeout(timer);timer=null}onMessage(d.kind,d.message.slice(0,1500));
+  if(received++>=120)return;if(d.kind==='ready'){clearTimeout(timer);timer=null}onMessage(d.kind,d.message.slice(0,1500));
  }
  window.addEventListener('message',receive);
- return {run(files){const data=snapshot(files);stop();token=crypto.randomUUID();loads=0;frame=document.createElement('iframe');frame.title='Website output';frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('referrerpolicy','no-referrer');frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'");frame.addEventListener('load',()=>{if(++loads>1){stop();onMessage('error','Preview navigated away; stopped.')}});frame.srcdoc=makePreview(data,token);host.append(frame);timer=setTimeout(()=>onMessage('warn','No ready signal. Stop or reload the preview if needed.'),8000)},stop,dispose(){stop();window.removeEventListener('message',receive)}};
+ return {run(files){const data=snapshot(files);stop();token=crypto.randomUUID();loads=0;received=0;frame=document.createElement('iframe');frame.title='Website output';frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('referrerpolicy','no-referrer');frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'");frame.addEventListener('load',()=>{if(++loads>1){stop();onMessage('error','Preview navigated away; stopped.')}});frame.srcdoc=makePreview(data,token);host.append(frame);timer=setTimeout(()=>onMessage('warn','No ready signal. Stop or reload the preview if needed.'),8000)},stop,dispose(){stop();window.removeEventListener('message',receive)}};
 }
