@@ -31,17 +31,24 @@ jobs:
           node -e "const l=require('./package-lock.json');if(Object.keys(l.packages).some(k=>k && l.packages[k].resolved && !l.packages[k].resolved.startsWith('https://registry.npmjs.org/')))throw Error('Unexpected registry')"
       - name: Build
         run: |
-          npm run build
+          npm run build -- --sourcemap
           du -sb dist
           find dist -type f | wc -l
           find dist -type f -size +500k -printf '%s %P\n' | sort -nr
       - name: Install test browser
         run: npx playwright install --with-deps chromium
       - name: Browser smoke test
+        id: smoke
         run: |
           npm run preview > server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           npm test
+      - name: Comparative editor feature and performance tests
+        if: steps.smoke.outcome == 'success' || steps.smoke.outcome == 'failure'
+        run: |
+          curl -fsS http://127.0.0.1:4173/ >/dev/null || (npm run preview > comparison-server.log 2>&1 &)
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node compare.mjs
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -49,6 +56,8 @@ jobs:
           name: ws-pro-02-editor-evidence
           path: |
             experiments/ws-pro-02/editor-report.json
+            experiments/ws-pro-02/comparison-report.json
+            experiments/ws-pro-02/comparison-server.log
             experiments/ws-pro-02/*.png
             experiments/ws-pro-02/package-lock.json
             experiments/ws-pro-02/dependency-tree.json
