@@ -1,0 +1,7 @@
+# Web Studio Professional — Workbench and static preview (03C)
+Development test only. No classroom approval. Use your own trusted sample code; do not enter personal data or run downloaded or untrusted code. Temporary files are discarded on reload/reset. Export JSON before leaving; import and permanent saving are not yet implemented.
+Extract all files. Open PowerShell in the folder containing workbench.html. Run:
+py -m http.server 8765 --bind 127.0.0.1
+Open http://127.0.0.1:8765/workbench.html and press Run. Stop the server with Ctrl+C. No npm installation needed for the packaged static build.
+Check: sample Maker Club heading and blue CSS; click Join and see Welcome!; edit HTML/CSS/JS and press Run again; create folders/files, reference a local stylesheet/script from index.html, inspect console.log and an intentional JavaScript error, Stop and restart. Try code/split/preview and narrow screen, light/dark theme.
+Preview supports root index.html, explicitly linked local CSS and classic JS, inline styles and classic inline scripts; scripts run after body installation. No module/async/defer fidelity, multi-page navigation, CSS imports, binary assets or unrestricted web access. Sandboxed iframe and CSP reduce risk but do not guarantee interruption of infinite loops or prevent all navigation/exfiltration paths. Do not use with students until the security and school-device gates are complete.
