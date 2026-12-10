@@ -1,0 +1,47 @@
+name: WS-PRO-03A workbench
+on:
+  push:
+    branches: [experiment/ws-pro-03-workbench]
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-03a-workbench.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workbench:
+    if: github.ref == 'refs/heads/experiment/ws-pro-03-workbench'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify and install locked dependencies
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
+      - name: Build lab and workbench
+        run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser regression and workbench checks
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/workbench.html >/dev/null && break; sleep 1; done
+          npm test
+          node workbench-test.mjs
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-pro-03a-workbench-evidence
+          path: |
+            experiments/ws-pro-02/workbench-report.json
+            experiments/ws-pro-02/editor-report.json
+            experiments/ws-pro-02/*.png
+            experiments/ws-pro-02/server.log
+          if-no-files-found: warn
