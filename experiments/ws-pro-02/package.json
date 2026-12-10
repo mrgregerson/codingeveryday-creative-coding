@@ -1,0 +1,18 @@
+{
+  "name": "ws-pro-02-editor-comparison",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build --base ./",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "test": "node smoke.mjs"
+  },
+  "dependencies": {
+    "monaco-editor": "0.52.2",
+    "ace-builds": "1.45.2"
+  },
+  "devDependencies": {
+    "vite": "7.3.7",
+    "playwright": "1.56.1"
+  }
+}
