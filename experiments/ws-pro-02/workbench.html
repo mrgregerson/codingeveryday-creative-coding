@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Web Studio Professional — Workbench</title></head><body>
+<header class="titlebar"><strong>CodingEveryday <span> | Web Studio Professional</span></strong><span class="project-title">School Club</span><span class="stage">Development · 03A</span></header>
+<nav class="menubar" aria-label="Application menu">
+<details><summary>File</summary><div><button data-command="export">Download source JSON</button><button data-command="reset">Reset sample project</button><button disabled title="Planned for 03B">New file — next pass</button><button disabled title="Planned for 03D">Save project — not available</button></div></details>
+<details><summary>Edit</summary><div><button data-command="undo">Undo</button><button data-command="redo">Redo</button><button data-command="find">Find in file</button><button data-command="replace">Replace in file</button><button data-command="format">Format document</button></div></details>
+<details><summary>Selection</summary><div><button data-command="selectall">Select all</button><button data-command="focus">Focus editor</button></div></details>
+<details><summary>View</summary><div><button data-command="explorer">Toggle explorer</button><button data-command="code">Code only</button><button data-command="split">Split view</button><button data-command="preview">Preview only</button><button data-command="bottom">Toggle bottom panel</button><button data-command="theme">Toggle theme</button></div></details>
+<details><summary>Run</summary><div><button disabled>Run website — planned for 03C</button></div></details>
+<details><summary>Help</summary><div><button data-command="help">Keyboard help and scope</button><button data-command="learn">Learning resources</button></div></details>
+<div class="view-buttons" role="group" aria-label="Workspace view"><button data-command="code">Code</button><button data-command="split">Split</button><button data-command="preview">Preview</button></div></nav>
+<main id="workbench" class="workbench" data-view="split">
+<nav class="activity" aria-label="Activity bar">
+<button data-activity="explorer" aria-label="Explorer" title="Explorer"><svg viewBox="0 0 24 24"><path d="M8 3h10l3 3v12H8zM3 7h2v14h12"/></svg></button>
+<button data-activity="search" aria-label="Search" title="Search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button>
+<button data-activity="run" aria-label="Run and debug" title="Run and debug"><svg viewBox="0 0 24 24"><path d="m6 3 15 9L6 21z"/></svg></button>
+<button data-activity="learn" aria-label="Learn" title="Learn"><svg viewBox="0 0 24 24"><path d="M3 5h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 7v15"/></svg></button>
+<button data-activity="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg></button>
+</nav>
+<aside id="sidebar" class="sidebar" aria-label="Primary sidebar"><div class="pane-head"><strong id="sidebar-title">EXPLORER</strong><button data-command="explorer" aria-label="Hide sidebar">×</button></div><div id="sidebar-content"></div></aside>
+<div id="sidebar-grip" class="grip vertical" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" tabindex="0"></div>
+<section id="workspace" class="workspace">
+<div id="editor-row" class="editor-row">
+<section class="editor-pane" id="editor-pane" aria-label="Editor area"><div id="tabs" class="tabs" role="group" aria-label="Open editors"></div><div id="breadcrumb" class="breadcrumb"></div><div id="editor" class="editor-host"></div><div id="empty-editor" hidden>Choose a file in Explorer.</div></section>
+<div id="preview-grip" class="grip vertical" role="separator" aria-label="Resize preview" aria-orientation="vertical" tabindex="0"></div>
+<section id="preview-pane" class="preview-pane" aria-label="Website preview"><div class="pane-head"><strong>WEBSITE PREVIEW</strong><button disabled title="Runtime comes in 03C">Run</button><button data-command="code" aria-label="Hide preview">×</button></div><div class="preview-empty"><div class="preview-symbol">‹ / ›</div><h2>Website preview</h2><p>Reserved for the isolated website runtime in WS-PRO-03C.</p><p>No student code is executed in this build.</p></div></section>
+</div>
+<div id="bottom-grip" class="grip horizontal" role="separator" aria-label="Resize bottom panel" aria-orientation="horizontal" tabindex="0"></div>
+<section id="bottom-panel" class="bottom-panel" aria-label="Bottom panel"><div class="pane-head"><div class="panel-tabs" role="group" aria-label="Diagnostic view"><button data-panel="problems">Problems <span id="problem-count">0</span></button><button data-panel="output">Output</button><button data-panel="console">Console</button></div><button data-command="bottom" aria-label="Hide bottom panel">×</button></div><div id="panel-content"></div></section>
+</section></main>
+<footer class="statusbar"><span id="project-status">Temporary sample · not saved</span><span id="diagnostic-status">Problems: 0</span><span class="spacer"></span><span id="cursor-status">Ln 1, Col 1</span><span id="language-status">HTML</span><span>Spaces: 2</span><button data-command="theme" aria-label="Toggle light or dark theme">Theme</button></footer>
+<dialog id="help-dialog"><h2>Workbench keyboard help</h2><p>Ctrl+Space: suggestions. Ctrl+M: toggle Tab moves focus. Ctrl+Z / Ctrl+Y: undo / redo. Ctrl+F: find. Ctrl+Shift+F: project search. Ctrl+S: download temporary source JSON.</p><p>Closing a tab retains code in this session. Reloading or resetting discards changes. No website runtime or permanent saving is available yet.</p><form method="dialog"><button>Close</button></form></dialog>
+<script type="module" src="./workbench.js"></script></body></html>
