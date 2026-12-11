@@ -1,6 +1,7 @@
 import {ProjectTree,validatePath} from './project-tree.js';
 import {validateProject,projectName} from './project-store.js';
 import {imageMime,encodeImage,decodeImage} from './media-codec.js';
+import {validateSvgBytes} from './svg-image-profile.js';
 export const ZIP_LIMIT=8_000_000,EXPANDED_LIMIT=6_000_000;
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 const table=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
@@ -12,7 +13,7 @@ function fail(message){throw Error('Invalid or unsupported ZIP: '+message)}
 function concat(parts){const a=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let i=0;for(const p of parts){a.set(p,i);i+=p.length}return a}
 export function exportZip(project){
  const p=validateProject(project),parts=[],central=[];let offset=0;
- for(const n of p.entries){const folder=n.kind==='folder';if(!folder&&!n.asset){textPath(n.path);assertText(n.text)}
+ for(const n of p.entries){const folder=n.kind==='folder';if(!folder&&!n.asset){textPath(n.path);assertText(n.text);if(/\.svg$/i.test(n.path))validateSvgBytes(enc.encode(n.text))}
   const path=enc.encode(n.path+(folder?'/':'')),bytes=folder?new Uint8Array():n.asset?decodeImage(n.path,n.asset):enc.encode(n.text),crc=crc32(bytes);
   const local=new Uint8Array(30+path.length),l=new DataView(local.buffer);l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(6,0x800,true);l.setUint16(12,33,true);l.setUint32(14,crc,true);l.setUint32(18,bytes.length,true);l.setUint32(22,bytes.length,true);l.setUint16(26,path.length,true);local.set(path,30);
   const entry=new Uint8Array(46+path.length),c=new DataView(entry.buffer);c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);c.setUint16(14,33,true);c.setUint32(16,crc,true);c.setUint32(20,bytes.length,true);c.setUint32(24,bytes.length,true);c.setUint16(28,path.length,true);c.setUint32(38,folder?16:0,true);c.setUint32(42,offset,true);entry.set(path,46);parts.push(local,bytes);central.push(entry);offset+=local.length+bytes.length;
