@@ -1,0 +1,93 @@
+name: WS-PRO-04A1 multipage preview
+on:
+  push:
+    branches: [experiment/ws-pro-04a1-multipage]
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-04a1-multipage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    if: github.ref == 'refs/heads/experiment/ws-pro-04a1-multipage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate tree and runtime helpers
+        run: |
+          python3 zip-fixtures.py
+          node --test project-tree.test.mjs preview-runtime.test.mjs project-store.test.mjs recovery-store.test.mjs project-zip.test.mjs
+          python3 zip-fixtures.py --verify-export
+      - name: Verify and install locked dependencies
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
+      - name: Build and attach notices
+        run: |
+          npm run build && node prepare-hosting.mjs
+          mkdir -p dist/licenses/monaco-editor dist/licenses/ace-builds
+          for pkg in monaco-editor ace-builds; do
+            find "node_modules/$pkg" -maxdepth 1 -type f \( -iname 'license*' -o -iname '*notice*' -o -iname 'copying*' \) -exec cp {} "dist/licenses/$pkg/" \;
+            find "dist/licenses/$pkg" -maxdepth 1 -type f -iname 'license*' | grep -q .
+          done
+          cp PORTABLE-TEST.md dist/READ-ME-FIRST.md
+          cp package-lock.json dist/package-lock.json
+          printf '%s\n' "$GITHUB_SHA" > dist/BUILD-COMMIT.txt
+          (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum) > file-manifest.sha256
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Regression, recovery and portable ZIP
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/workbench.html >/dev/null && break; sleep 1; done
+          npm test
+          node workbench-test.mjs
+          node filesystem-test.mjs
+          node runtime-test.mjs
+          node projects-test.mjs
+          node recovery-test.mjs
+          node zip-browser-test.mjs
+          node multipage-test.mjs
+          python3 -m zipfile -t browser-export.zip
+          (cd dist && sha256sum -c ../file-manifest.sha256)
+      - name: Package tested build
+        run: |
+          cp file-manifest.sha256 dist/FILE-MANIFEST.sha256
+          (cd dist && zip -q -r ../ws-pro-04a1-workbench.zip .)
+          sha256sum ws-pro-04a1-workbench.zip > archive.sha256
+      - name: Upload local test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-pro-04a1-local-workbench
+          path: |
+            experiments/ws-pro-02/ws-pro-04a1-workbench.zip
+            experiments/ws-pro-02/archive.sha256
+          if-no-files-found: error
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-pro-04a1-evidence
+          path: |
+            experiments/ws-pro-02/multipage-report.json
+            experiments/ws-pro-02/dist/release.json
+            experiments/ws-pro-02/zip-report.json
+            experiments/ws-pro-02/browser-export.zip
+            experiments/ws-pro-02/zip-roundtrip.zip
+            experiments/ws-pro-02/recovery-report.json
+            experiments/ws-pro-02/projects-report.json
+            experiments/ws-pro-02/runtime-report.json
+            experiments/ws-pro-02/filesystem-report.json
+            experiments/ws-pro-02/workbench-report.json
+            experiments/ws-pro-02/editor-report.json
+            experiments/ws-pro-02/file-manifest.sha256
+            experiments/ws-pro-02/*.png
+            experiments/ws-pro-02/server.log
+          if-no-files-found: warn
