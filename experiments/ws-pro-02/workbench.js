@@ -135,8 +135,9 @@ async function openAsset(path){
  if(!$('asset-dialog').open)$('asset-dialog').showModal();
  try{const d=await verifyDecodedImage(path,a);if(token===assetPreviewToken)$('asset-info').textContent=(isAudio?d.duration.toFixed(2)+' s · '+d.sampleRate+' Hz · '+d.channels+' channel(s)':d.width+' × '+d.height+' px')+' · '+a.size+' bytes · '+a.mime}catch(e){if(token===assetPreviewToken)$('asset-info').textContent='Media cannot be decoded: '+e.message}
 }
-$('asset-close').onclick=()=>$('asset-dialog').close();
-$('asset-dialog').addEventListener('close',()=>{assetPreviewToken++;$('asset-image').removeAttribute('src');const audio=$('asset-audio');audio.pause();audio.removeAttribute('src');audio.load()});
+function clearAssetPreview(){assetPreviewToken++;$('asset-image').removeAttribute('src');const audio=$('asset-audio');audio.pause();audio.removeAttribute('src');audio.load()}
+$('asset-close').onclick=()=>{clearAssetPreview();$('asset-dialog').close()};
+$('asset-dialog').addEventListener('cancel',clearAssetPreview);$('asset-dialog').addEventListener('close',()=>{if(!$('asset-dialog').open)clearAssetPreview()});
 $('asset-copy').onclick=async()=>{try{await navigator.clipboard.writeText($('asset-path').value);$('asset-copy-status').textContent='Copied path.'}catch{$('asset-path').select();$('asset-copy-status').textContent='Select and copy the path manually.'}};
 async function importImage(file,inputId='image-file'){
  if(!file||busy)return;busy=true;clearProjectMessage();
