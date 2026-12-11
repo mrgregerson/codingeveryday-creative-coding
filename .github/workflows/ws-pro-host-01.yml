@@ -1,0 +1,63 @@
+name: WS-PRO-HOST-01 verify hosting entrypoint
+on:
+  push:
+    branches: [web-studio-professional-live]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hosting:
+    if: github.ref == 'refs/heads/web-studio-professional-live'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reproduce Cloudflare build
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm run build && node prepare-hosting.mjs
+      - name: Verify hosted files
+        run: |
+          cmp dist/index.html dist/workbench.html
+          test -f dist/licenses/monaco-editor/LICENSE
+          test -f dist/robots.txt
+          grep -q 'X-Robots-Tag: noindex' dist/_headers
+          cat dist/release.json
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Verify root URL opens Workbench and runs sample
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch({headless:true});
+          try {
+            const page=await browser.newPage({viewport:{width:1366,height:768}});
+            const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+            await page.goto('http://127.0.0.1:4173/');
+            await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');
+            await page.locator('#preview-pane [data-command=run]').click();
+            const frame=page.frameLocator('#preview-host iframe');
+            await frame.getByRole('heading',{name:'Maker Club'}).waitFor();
+            await frame.getByRole('button',{name:'Join'}).click();
+            await frame.getByRole('button',{name:'Welcome!'}).waitFor();
+            await page.screenshot({path:'host-root.png'});
+            assert.deepEqual(errors,[]);
+          } finally {await browser.close()}
+          JS
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-pro-host-root-evidence
+          path: |
+            experiments/ws-pro-02/host-root.png
+            experiments/ws-pro-02/server.log
+            experiments/ws-pro-02/dist/release.json
+          if-no-files-found: warn
