@@ -2,6 +2,7 @@ import './workbench.css';
 import {mediaMime,encodeImage,validateImages,verifyDecodedImage,verifyProjectImages,relativeImagePath,MEDIA_FILE_LIMIT} from './media-codec.js';
 import {exportZip,importZip,ZIP_LIMIT} from './project-zip.js';
 import {createPreview} from './preview-runtime.js';
+import {previewGeometry} from './preview-fit.js';
 import {diagnoseProject} from './project-diagnostics.js';
 import {LEARN_SAMPLES,buildLearnProject} from './learn-samples.js';
 import {LOG_LIMIT,filterLogs,explainDiagnostic} from './debug-console.js';
@@ -25,15 +26,31 @@ try{const p=JSON.parse(localStorage.getItem('ced.wspro.layout.v1')||'{}');if(['d
 const editor=monaco.editor.create($('editor'),{model:null,automaticLayout:true,occurrencesHighlight:'off',minimap:{enabled:false},fontSize:font,ariaLabel:'Source code editor',tabSize:2,theme:theme==='dark'?'vs-dark':'vs'});
 const output=['Workbench initialized. Save projects locally or download a backup. Run starts a restricted preview.'];
 let runtimeLogs=[],previewState='idle',runtimeError=false,previewRoute=null,runSource={},consoleLevel='all',consoleQuery='',consoleHints=true,inspection=null,inspectEnabled=false,inspectReady=false;
-const deviceWidths={desktop:1280,tablet:768,mobile:390};let deviceMode='fit',customWidth=390;try{const p=JSON.parse(localStorage.getItem('ced.wspro.layout.v1')||'{}');if(['fit','desktop','tablet','mobile','custom'].includes(p.deviceMode))deviceMode=p.deviceMode;if(Number.isInteger(p.customWidth)&&p.customWidth>=240&&p.customWidth<=1920)customWidth=p.customWidth}catch{}
-function applyDevice(){const host=$('preview-host'),fixed=deviceMode!=='fit',width=deviceMode==='custom'?customWidth:deviceWidths[deviceMode];host.dataset.deviceFixed=String(fixed);if(fixed)host.style.setProperty('--device-width',width+'px');else host.style.removeProperty('--device-width');$('preview-device').value=deviceMode;$('preview-width').hidden=deviceMode!=='custom';$('preview-width-label').hidden=deviceMode!=='custom';$('preview-width').value=customWidth;updateDimensions()}
-function updateDimensions(){const host=$('preview-host'),frame=host.querySelector('iframe'),w=frame?.clientWidth||host.clientWidth,h=frame?.clientHeight||host.clientHeight;$('preview-dimensions').textContent=w&&h?w+' × '+h+' CSS px'+(w>host.clientWidth?' · scroll horizontally':''):''}
-$('preview-device').onchange=()=>{deviceMode=$('preview-device').value;applyDevice();persistLayout()};$('preview-width').onchange=()=>{const n=Number($('preview-width').value);if(Number.isFinite(n)&&n>=240&&n<=1920)customWidth=Math.round(n);applyDevice();persistLayout()};const deviceObserver=new ResizeObserver(updateDimensions);deviceObserver.observe($('preview-host'));applyDevice();
+const deviceWidths={desktop:1280,tablet:768,mobile:390};let deviceMode='fit',customWidth=390,previewZoom='fit';try{const p=JSON.parse(localStorage.getItem('ced.wspro.layout.v1')||'{}');if(['fit','desktop','tablet','mobile','custom'].includes(p.deviceMode))deviceMode=p.deviceMode;if(Number.isInteger(p.customWidth)&&p.customWidth>=240&&p.customWidth<=1920)customWidth=p.customWidth;if(['fit','actual'].includes(p.previewZoom))previewZoom=p.previewZoom}catch{}
+function applyDevice(){
+ const host=$('preview-host');host.dataset.deviceFixed=String(deviceMode!=='fit');
+ $('preview-device').value=deviceMode;$('preview-width').hidden=deviceMode!=='custom';$('preview-width-label').hidden=deviceMode!=='custom';$('preview-width').value=customWidth;$('preview-zoom').value=previewZoom;$('preview-zoom').disabled=deviceMode==='fit';updateDimensions();
+}
+function updateDimensions(){
+ const host=$('preview-host'),frame=host.querySelector('iframe'),stage=host.querySelector('.preview-stage'),w=host.clientWidth,h=host.clientHeight;
+ if(!w||!h)return;
+ const g=previewGeometry(w,h,deviceMode==='fit'?null:deviceMode==='custom'?customWidth:deviceWidths[deviceMode],previewZoom==='fit'||deviceMode==='fit');
+ host.dataset.zoomFit=String(previewZoom==='fit'||deviceMode==='fit');
+ if(stage&&frame){stage.style.width=g.displayWidth+'px';stage.style.height=g.displayHeight+'px';frame.style.width=g.width+'px';frame.style.height=g.height+'px';frame.style.transform='scale('+g.scale+')'}
+ $('preview-dimensions').textContent=g.width+' × '+g.height+' CSS px · '+Math.round(g.scale*100)+'%'+(g.scale===1&&g.width>w?' · scroll horizontally':'');
+}
+$('preview-device').onchange=()=>{deviceMode=$('preview-device').value;applyDevice();persistLayout()};
+$('preview-width').onchange=()=>{const n=Number($('preview-width').value);if(Number.isFinite(n)&&n>=240&&n<=1920)customWidth=Math.round(n);applyDevice();persistLayout()};
+$('preview-zoom').onchange=()=>{previewZoom=$('preview-zoom').value;applyDevice();persistLayout()};
+const deviceObserver=new ResizeObserver(updateDimensions);deviceObserver.observe($('preview-host'));applyDevice();
+let expandedPreview=null;
+function syncExpandPreview(){const b=$('preview-expand');b.textContent=expandedPreview?'Restore workspace':'Expand preview';b.setAttribute('aria-pressed',String(!!expandedPreview))}
+$('preview-expand').onclick=()=>{if(expandedPreview){const old=expandedPreview;expandedPreview=null;({view,sidebar,bottom}=old)}else{expandedPreview={view,sidebar,bottom};view='preview';sidebar=false;bottom=false}syncExpandPreview();applyLayout()};
 const preview=createPreview($('preview-host'),(kind,message,location=null,page=null)=>{if(runtimeLogs.length<LOG_LIMIT)runtimeLogs.push({kind,message,location,page});if(kind==='error'){runtimeError=true;previewState='error';$('preview-status').textContent='Runtime error — see Console';panel='console';bottom=true;applyLayout()}else if(kind==='ready'){inspectReady=true;syncInspector()}if(kind==='ready'&&!runtimeError){previewState='ready';$('preview-status').textContent='Preview running · press Run to refresh'}else if(kind==='warn'&&(message.startsWith('No ready signal')||message.startsWith('Missing or unsupported local page')))$('preview-status').textContent=message;if(panel==='console'||panel==='inspector'&&kind==='ready')renderPanel()},({route,canBack,canForward})=>{previewRoute=route;applyDevice();$('preview-path').textContent=route?route.path+(route.fragment?'#'+route.fragment:''):'No page running';$('preview-path').title=$('preview-path').textContent;$('preview-back').disabled=!canBack;$('preview-forward').disabled=!canForward;$('preview-home').disabled=!route;inspectReady=false;syncInspector();if(route){runtimeError=false;previewState='starting';$('preview-status').textContent='Starting '+route.path+'…'}},(info,enabled)=>{inspection=info;inspectEnabled=enabled;syncInspector();if(panel==='inspector')renderPanel()});
 function runPreview(page=previewRoute?.path||'index.html'){runtimeLogs=[];runtimeError=false;previewState='starting';if(view==='code')setView('split');$('preview-status').textContent='Starting preview…';try{const source=allSource();runSource=source;if(!Object.hasOwn(source,page))page='index.html';preview.run(source,page,Object.fromEntries(assets));note('Started '+page+' preview.')}catch(e){preview.stop();runtimeError=true;previewState='error';runtimeLogs.push({kind:'error',message:e.message});$('preview-status').textContent=e.message;panel='console';bottom=true;applyLayout()}renderPanel()}
 function stopPreview(){preview.stop();previewState='stopped';$('preview-status').textContent='Preview stopped. Press Run to restart.';$('preview-host').append(text('p','Preview stopped.'));note('Stopped website preview.');if(panel==='console')renderPanel()}
 
-function persistLayout(){try{localStorage.setItem('ced.wspro.layout.v1',JSON.stringify({theme,view,sidebar,bottom,font,draftEnabled,deviceMode,customWidth}))}catch{}}
+function persistLayout(){try{localStorage.setItem('ced.wspro.layout.v1',JSON.stringify({theme,view,sidebar,bottom,font,draftEnabled,deviceMode,customWidth,previewZoom}))}catch{}}
 function button(label,handler,cls=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.addEventListener('click',handler);return b}
 function text(tag,value){const e=document.createElement(tag);e.textContent=value;return e}
 function projectLabel(){return name}
@@ -79,8 +96,8 @@ function renderLearn(host){
 }
 
 function setActivity(name){if(activity===name&&sidebar){sidebar=false}else{activity=name;sidebar=true;renderSidebar()}applyLayout()}
-function setView(v){view=v;applyLayout()}
-function applyLayout(){wb.dataset.view=view;wb.classList.toggle('sidebar-hidden',!sidebar);wb.classList.toggle('bottom-hidden',!bottom);document.documentElement.dataset.theme=theme;monaco.editor.setTheme(theme==='dark'?'vs-dark':'vs');for(const b of document.querySelectorAll('[data-activity]'))b.setAttribute('aria-pressed',String(sidebar&&b.dataset.activity===activity));for(const b of document.querySelectorAll('.view-buttons button'))b.setAttribute('aria-pressed',String(b.dataset.command===view));requestAnimationFrame(()=>editor.layout());persistLayout()}
+function setView(v){if(expandedPreview){({sidebar,bottom}=expandedPreview);expandedPreview=null;syncExpandPreview()}view=v;applyLayout()}
+function applyLayout(){wb.dataset.view=view;wb.classList.toggle('sidebar-hidden',!sidebar);wb.classList.toggle('bottom-hidden',!bottom);document.documentElement.dataset.theme=theme;monaco.editor.setTheme(theme==='dark'?'vs-dark':'vs');for(const b of document.querySelectorAll('[data-activity]'))b.setAttribute('aria-pressed',String(sidebar&&b.dataset.activity===activity));for(const b of document.querySelectorAll('.view-buttons button'))b.setAttribute('aria-pressed',String(b.dataset.command===view));requestAnimationFrame(()=>{editor.layout();updateDimensions()});persistLayout()}
 function renderPanel(){const markers=monaco.editor.getModelMarkers({}).filter(m=>[...models.values()].some(x=>x.uri.toString()===m.resource.toString()));const count=markers.length+projectChecks.issues.length;$('problem-count').textContent=count;$('diagnostic-status').textContent='Problems: '+count;for(const b of document.querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',String(b.dataset.panel===panel));const host=$('panel-content');host.replaceChildren();if(panel==='problems'){renderProblems(host,markers)}else if(panel==='output'){for(const line of output.slice(-30))host.append(text('p',line))}else if(panel==='inspector'){renderInspector(host)}else{renderConsole(host)}$('console-tools').hidden=panel!=='console';$('diagnostics-tools').hidden=panel!=='problems'}
 
 
