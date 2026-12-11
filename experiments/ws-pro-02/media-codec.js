@@ -1,8 +1,9 @@
 // Raster asset codec for the next storage/ZIP integration pass.
 // Signature checks are not full image decoding or a security certification.
 import {validatePath} from './project-tree.js';
+import {validateSvgBytes} from './svg-image-profile.js';
 export const MEDIA_FILE_LIMIT=1_000_000,MEDIA_PROJECT_LIMIT=3_000_000;
-const types=Object.freeze({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'});
+const types=Object.freeze({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml'});
 export function imageMime(path){
  validatePath(path);const ext=path.split('.').at(-1).toLowerCase();return Object.hasOwn(types,ext)?types[ext]:null;
 }
@@ -17,7 +18,8 @@ export function sniffImage(bytes){
 }
 export function encodeImage(path,bytes){
  const mime=imageMime(path);
- if(!mime||!(bytes instanceof Uint8Array)||bytes.length<1||bytes.length>MEDIA_FILE_LIMIT||sniffImage(bytes)!==mime)throw Error('Unsupported, mismatched or oversized raster image: '+path);
+ if(!mime||!(bytes instanceof Uint8Array)||bytes.length<1||bytes.length>MEDIA_FILE_LIMIT||(mime!=='image/svg+xml'&&sniffImage(bytes)!==mime))throw Error('Unsupported, mismatched or oversized image: '+path);
+ if(mime==='image/svg+xml')validateSvgBytes(bytes);
  let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return {mime,base64:btoa(binary),size:bytes.length};
 }
