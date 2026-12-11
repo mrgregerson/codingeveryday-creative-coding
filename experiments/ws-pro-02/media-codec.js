@@ -44,7 +44,7 @@ export function relativeImagePath(from,to){const a=from.split('/').slice(0,-1),b
 export async function verifyDecodedImage(path,asset){const bytes=decodeImage(path,asset);
  if(asset.mime.startsWith('video/')){
   const url=URL.createObjectURL(new Blob([bytes],{type:asset.mime})),video=document.createElement('video');let timer;
-  try{video.preload='auto';video.muted=true;await new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(Error('Video frame decode failed: '+path));timer=setTimeout(()=>reject(Error('Video decode timeout: '+path)),8000);video.src=url;video.load()});return validateVideoMetadata(video.duration,video.videoWidth,video.videoHeight)}finally{clearTimeout(timer);video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url)}
+  try{video.preload='auto';video.muted=true;await new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(Error('Video frame decode failed: '+path+'. This browser may not support the video codec. Try a short VP8 WebM clip or another browser.'));timer=setTimeout(()=>reject(Error('Video decode timeout: '+path)),8000);video.src=url;video.load()});return validateVideoMetadata(video.duration,video.videoWidth,video.videoHeight)}finally{clearTimeout(timer);video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url)}
  }
  if(asset.mime.startsWith('audio/')){
   const info=asset.mime==='audio/wav'?validateWav(bytes):asset.mime==='audio/mpeg'?validateMp3(bytes):validateOgg(bytes),url=URL.createObjectURL(new Blob([bytes],{type:asset.mime})),audio=document.createElement('audio');let timer;
