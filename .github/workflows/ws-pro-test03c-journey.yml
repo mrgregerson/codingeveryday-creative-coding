@@ -1,0 +1,38 @@
+name: WS-PRO-TEST-03C baseline learning journey audit
+on:
+  push:
+    branches: [experiment/ws-pro-test03c-learning-journey]
+    paths: ['experiments/ws-pro-02/learn-journey-audit.mjs', '.github/workflows/ws-pro-test03c-journey.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  journey:
+    if: github.ref == 'refs/heads/experiment/ws-pro-test03c-learning-journey'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build accepted baseline
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm run build && node prepare-hosting.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Exercise six independent learner journeys
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node learn-journey-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ws-pro-test03c-learning-journey-evidence
+          path: |
+            experiments/ws-pro-02/learn-journey-report.json
+            experiments/ws-pro-02/journey-*.png
+            experiments/ws-pro-02/server.log
+          if-no-files-found: warn
