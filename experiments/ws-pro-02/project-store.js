@@ -36,14 +36,22 @@ export function importProject(raw){
  return fromSourceMap(raw);
 }
 export function contentSignature(project){return JSON.stringify([project.name,[...project.entries].sort((a,b)=>a.path.localeCompare(b.path))])}
+export const HISTORY_LIMIT=8,HISTORY_CHARS=3_000_000;
+export function nextHistory(old,project){
+ if(!old)return [];
+ const prior=Array.isArray(old.history)?old.history:[],next=[...prior];
+ if(contentSignature(old.project)!==contentSignature(project))next.unshift({revision:old.revision,updated:old.updated,project:validateProject(old.project)});
+ let chars=0;return next.slice(0,HISTORY_LIMIT).filter(h=>{const size=JSON.stringify(h).length;if(chars+size>HISTORY_CHARS)return false;chars+=size;return true});
+}
 export function openProjectStore(factory=globalThis.indexedDB){
  if(!factory)return Promise.reject(Error('Browser project storage is unavailable.'));
  return new Promise((resolve,reject)=>{const request=factory.open('ced-wspro-projects',1);request.onupgradeneeded=()=>request.result.createObjectStore('projects',{keyPath:'id'});request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Project storage is blocked by another tab. Close it and try again.'));request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db)}});
 }
 async function transaction(mode,operation){const db=await openProjectStore();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('projects',mode),store=tx.objectStore('projects');let result,reason;tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(reason||tx.error||Error('Project transaction aborted.'));tx.onerror=()=>{};const done=x=>{result=x};const fail=e=>{reason=e;try{tx.abort()}catch{reject(e)}};try{operation(store,done,fail)}catch(e){fail(e)}})}finally{db.close()}}
 export const projectStore={
- list:()=>transaction('readonly',(s,done)=>{const r=s.getAll();r.onsuccess=()=>done(r.result.map(x=>({id:x.id,name:x.project?.name||'Unknown',revision:x.revision,updated:x.updated})).sort((a,b)=>b.updated-a.updated))}),
+ list:()=>transaction('readonly',(s,done)=>{const r=s.getAll();r.onsuccess=()=>done(r.result.map(x=>({id:x.id,name:x.project?.name||'Unknown',revision:x.revision,updated:x.updated,lastOpened:x.lastOpened||x.updated})).sort((a,b)=>b.lastOpened-a.lastOpened))}),
  get:id=>transaction('readonly',(s,done)=>{const r=s.get(id);r.onsuccess=()=>done(r.result||null)}),
- save:(id,expected,project)=>{const clean=validateProject(project);return transaction('readwrite',(s,done,fail)=>{const r=s.get(id);r.onsuccess=()=>{try{const old=r.result;if(expected===null?!!old:!old||old.revision!==expected)throw Error('Saved project changed in another tab or no longer exists. Use Save As to keep your copy.');const record={id,revision:(old?.revision||0)+1,updated:Date.now(),project:clean};const write=s.put(record);write.onsuccess=()=>done(record)}catch(e){fail(e)}}})},
+ touch:id=>transaction('readwrite',(s,done)=>{const r=s.get(id);r.onsuccess=()=>{if(!r.result){done(false);return}const w=s.put({...r.result,lastOpened:Date.now()});w.onsuccess=()=>done(true)}}),
+ save:(id,expected,project)=>{const clean=validateProject(project);return transaction('readwrite',(s,done,fail)=>{const r=s.get(id);r.onsuccess=()=>{try{const old=r.result;if(expected===null?!!old:!old||old.revision!==expected)throw Error('Saved project changed in another tab or no longer exists. Use Save As to keep your copy.');const now=Date.now();const record={id,revision:(old?.revision||0)+1,updated:now,lastOpened:now,project:clean,history:nextHistory(old,clean)};const write=s.put(record);write.onsuccess=()=>done(record)}catch(e){fail(e)}}})},
  remove:(id,expected)=>transaction('readwrite',(s,done,fail)=>{const r=s.get(id);r.onsuccess=()=>{if(!r.result||r.result.revision!==expected){fail(Error('Saved project changed. Reopen the project list.'));return}const d=s.delete(id);d.onsuccess=()=>done(true)}})
 };
