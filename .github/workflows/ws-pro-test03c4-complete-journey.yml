@@ -1,0 +1,41 @@
+name: WS-PRO-TEST-03C4 complete learner task audit
+on:
+  push:
+    branches: [experiment/ws-pro-test03c4-complete-journey]
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-test03c4-complete-journey.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  learner-tasks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reproduce accepted baseline
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          node prepare-hosting.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Execute actual student tasks across all six modules
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node learn-complete-journey.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ws-pro-test03c4-actual-task-evidence
+          path: |
+            experiments/ws-pro-02/learn-complete-journey-report.json
+            experiments/ws-pro-02/c4-*.png
+            experiments/ws-pro-02/server.log
+          if-no-files-found: warn
