@@ -44,7 +44,7 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
   return objectUrls.get(path);
  }
  const imageUrl=(raw,from=page)=>mediaUrl(raw,from,'image');
- const audioUrl=raw=>mediaUrl(raw,page,'audio');
+ const audioUrl=raw=>mediaUrl(raw,page,'audio');const videoUrl=raw=>mediaUrl(raw,page,'video');
  window.addEventListener('pagehide',()=>{for(const url of objectUrls.values())URL.revokeObjectURL(url);objectUrls.clear()},{once:true});
  const embedded=raw=>/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|blob:)/i.test(raw);
  const mapSrc=raw=>embedded(raw)?raw:imageUrl(raw);
@@ -64,9 +64,10 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
  }
  function installAudioAssignments(){
   const proto=HTMLMediaElement.prototype,nativeSet=Element.prototype.setAttribute,descriptor=Object.getOwnPropertyDescriptor(proto,'src');
-  const map=value=>{const raw=String(value);return !raw||/^blob:/i.test(raw)?raw:audioUrl(raw)||'data:,'};
-  if(descriptor?.set&&descriptor.configurable)Object.defineProperty(proto,'src',{...descriptor,set(value){descriptor.set.call(this,this instanceof HTMLAudioElement?map(value):value)}});
+  const map=(value,kind='audio')=>{const raw=String(value);return !raw||/^blob:/i.test(raw)?raw:(kind==='video'?videoUrl(raw):audioUrl(raw))||'data:,'};
+  if(descriptor?.set&&descriptor.configurable)Object.defineProperty(proto,'src',{...descriptor,set(value){descriptor.set.call(this,this instanceof HTMLAudioElement?map(value):this instanceof HTMLVideoElement?map(value,'video'):value)}});
   Object.defineProperty(HTMLAudioElement.prototype,'setAttribute',{configurable:true,writable:true,value:function(name,value){const key=String(name).toLowerCase();return nativeSet.call(this,name,key==='src'?map(value):value)}});
+  Object.defineProperty(HTMLVideoElement.prototype,'setAttribute',{configurable:true,writable:true,value:function(name,value){const key=String(name).toLowerCase();return nativeSet.call(this,name,key==='src'?map(value,'video'):key==='poster'?(imageUrl(String(value))||'data:,'):value)}});
   const NativeAudio=window.Audio;
   function LocalAudio(src){const node=new NativeAudio();if(arguments.length)node.src=src;return node}
   LocalAudio.prototype=NativeAudio.prototype;Object.setPrototypeOf(LocalAudio,NativeAudio);window.Audio=LocalAudio;
@@ -111,7 +112,9 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
   for(const node of parsed.querySelectorAll('audio[src],audio source[src]')){
    const mapped=audioUrl(node.getAttribute('src'));if(mapped)node.setAttribute('src',mapped);else node.removeAttribute('src');
   }
-  for(const node of parsed.querySelectorAll('audio')){node.removeAttribute('autoplay');node.setAttribute('preload','metadata')}
+  for(const node of parsed.querySelectorAll('video[src],video source[src]')){const mapped=videoUrl(node.getAttribute('src'));if(mapped)node.setAttribute('src',mapped);else node.removeAttribute('src')}
+  for(const node of parsed.querySelectorAll('video[poster]')){const mapped=imageUrl(node.getAttribute('poster'));if(mapped)node.setAttribute('poster',mapped);else node.removeAttribute('poster')}
+  for(const node of parsed.querySelectorAll('audio,video')){node.removeAttribute('autoplay');node.setAttribute('preload','metadata');if(node.localName==='video')node.setAttribute('playsinline','')}
   for(const node of parsed.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal'))node.remove();
   // Keep styles in document order; omit unrelated head elements and external resources.
   for(const style of parsed.head.querySelectorAll('style'))document.head.append(document.importNode(style,true));
