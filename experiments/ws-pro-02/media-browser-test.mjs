@@ -41,6 +41,13 @@ try{
  await check('Recovery retains assets and source after unsaved reload',async()=>{
   await page.waitForFunction(()=>document.querySelector('#draft-status').textContent==='Recovery draft saved',{},{timeout:15000});page.once('dialog',d=>d.accept());await page.reload();await ready();await menu('recovery');await page.getByRole('button',{name:'Recover Media club',exact:true}).first().click();await page.locator('#recovery-dialog').waitFor({state:'hidden'});assertBytes(await backup());
  });
+ await check('Rename and delete asset without changing the learner source',async()=>{
+  if(!await file('assets/logo.png').isVisible())await page.locator('[data-folder="assets"]').click();
+  await file('assets/logo.png').click();await asset.waitFor();await page.locator('#asset-close').click();
+  await page.locator('.file-tools').getByRole('button',{name:'Rename / move',exact:true}).click();await page.locator('#file-path').fill('assets/renamed.png');await page.locator('#file-dialog button[type=submit]').click();await page.locator('#file-dialog').waitFor({state:'hidden'});
+  let p=await backup();assert.deepEqual(Buffer.from(p.entries.find(n=>n.path==='assets/renamed.png').asset.base64,'base64'),png);assert.equal(p.entries.find(n=>n.path==='index.html').text,source['index.html']);
+  page.once('dialog',d=>d.accept());await page.locator('.file-tools').getByRole('button',{name:'Delete',exact:true}).click();p=await backup();assert.equal(p.entries.some(n=>n.asset),false);assert.equal(p.version,2);assert.equal(p.entries.find(n=>n.path==='index.html').text,source['index.html']);
+ });
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.unexpected,[]);
 }catch(e){report.failure=String(e);process.exitCode=1;await page.screenshot({path:'media-failure.png'}).catch(()=>{})}
 finally{await context.close();await browser.close();await writeFile('media-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report))}
