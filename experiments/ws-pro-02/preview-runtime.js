@@ -171,7 +171,7 @@ export function createPreview(host,onMessage,onLocation=()=>{},onInspection=()=>
   const route=history[position];removeFrame();token=crypto.randomUUID();received=0;inspectionReceived=0;let loads=0;
   const current=document.createElement('iframe');frame=current;current.title='Website output';current.setAttribute('sandbox','allow-scripts');current.setAttribute('referrerpolicy','no-referrer');current.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'");
   current.addEventListener('load',()=>{if(frame===current&&++loads>1){stop();onMessage('error','Preview navigated away; stopped.')}});
-  current.srcdoc=makePreview(data,token,route.path,route.fragment,images);host.append(current);notify();timer=setTimeout(()=>{if(frame===current)onMessage('warn','No ready signal. Stop or reload the preview if needed.')},8000);
+  current.srcdoc=makePreview(data,token,route.path,route.fragment,images);const stage=document.createElement('div');stage.className='preview-stage';stage.append(current);host.append(stage);notify();timer=setTimeout(()=>{if(frame===current)onMessage('warn','No ready signal. Stop or reload the preview if needed.')},8000);
  }
  function navigate(route){history=history.slice(0,position+1);history.push(route);if(history.length>100)history.shift();position=history.length-1;show()}
  function receive(e){
