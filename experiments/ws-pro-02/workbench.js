@@ -74,6 +74,20 @@ async function openLearnSample(id,solution=false){
  catch(e){projectError(e)}finally{busy=false}
 }
 function scrollToActiveLearn(){requestAnimationFrame(()=>{if(activity!=='learn'||!sidebar)return;const host=$('sidebar-content'),guide=host.querySelector('.learn-guide');if(guide){$('sidebar').scrollTop=0;host.scrollTop=0}})}
+// Keep keyboard/assistive-technology activation in the guide after DOM replacement.
+function refreshLearnAfterAction(event,kind){
+ const keyboard=event.detail===0;
+ renderSidebar();
+ if(!keyboard){scrollToActiveLearn();return}
+ const host=$('sidebar-content'),guide=host.querySelector('.learn-guide');
+ if(kind==='navigate'){
+  $('sidebar').scrollTop=0;host.scrollTop=0;
+  const heading=guide?.querySelector(':scope > h4');heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'nearest'});
+ }else{
+  const control=guide?.querySelector('[data-learn-control="mark"]');
+  control?.focus({preventScroll:true});control?.scrollIntoView({block:'nearest'});
+ }
+}
 function renderLearn(host){
  host.append(text('h3','SAMPLE PROJECTS'),text('p','Explore a working website, follow the guided activities and make it your own. Each sample opens as a new editable copy. Save your current work before switching.'));
  const lesson=LEARN_SAMPLES.find(s=>s.id===learnId);
@@ -81,12 +95,12 @@ function renderLearn(host){
  const guide=document.createElement('section');guide.className='learn-guide';const steps=learnSolution&&lesson.solutionSteps?lesson.solutionSteps:lesson.steps;
  const header=document.createElement('header');header.className='learn-active-header';header.append(text('span','ACTIVE PROJECT'),text('h3',lesson.title+(learnSolution?' — Repaired':'')),text('p','Guided activities · '+learnCompleted.size+' of '+steps.length+' checked'));
  const progress=document.createElement('progress');progress.max=steps.length;progress.value=learnCompleted.size;progress.setAttribute('aria-label','Guided activities checked');header.append(progress);guide.append(header);if(learnSolution)guide.append(text('p','Compare the repaired code with your saved workshop copy.'));
- const step=steps[learnStep],stepKey=learningSteps(learnId,learnSolution)[learnStep],instruction=activityInstruction(learnId,learnSolution,stepKey);guide.append(text('h4',(learnStep+1)+'. '+step.title));const section=(label,value,key)=>{const group=document.createElement('div');group.className='learn-instruction';group.dataset.instruction=key;group.append(text('h5',label),text('p',value));guide.append(group)};section('Learning objective',instruction.objective,'objective');section('Predict',instruction.predict,'predict');section('Locate and do',instruction.task,'task');section('Expected result',instruction.expect,'expect');
+ const step=steps[learnStep],stepKey=learningSteps(learnId,learnSolution)[learnStep],instruction=activityInstruction(learnId,learnSolution,stepKey);const activityHeading=text('h4',(learnStep+1)+'. '+step.title);activityHeading.tabIndex=-1;guide.append(activityHeading);const section=(label,value,key)=>{const group=document.createElement('div');group.className='learn-instruction';group.dataset.instruction=key;group.append(text('h5',label),text('p',value));guide.append(group)};section('Learning objective',instruction.objective,'objective');section('Predict',instruction.predict,'predict');section('Locate and do',instruction.task,'task');section('Expected result',instruction.expect,'expect');
  const actions=document.createElement('div');actions.className='learn-actions';
  const target=tree.entries().find(n=>n.id===learnTargets[stepKey]&&models.has(n.path));const path=target?.path;const open=button('Open '+(path||step.file),()=>{if(path&&models.has(path)){showFile(path);if(view==='preview')setView('split')}});open.disabled=!path;if(!path)guide.append(text('small','The original activity file was removed. Use Explorer to locate or recreate your work.'));
- const prev=button('Previous',()=>{if(busy)return;learnStep--;updateDirty();renderSidebar();scrollToActiveLearn()});prev.disabled=learnStep===0;
- const next=button('Next',()=>{if(busy)return;learnStep++;updateDirty();renderSidebar();scrollToActiveLearn()});next.disabled=learnStep>=steps.length-1;
- const mark=button(learnCompleted.has(learnStep)?'Uncheck step':'Mark step checked',()=>{if(busy)return;if(learnCompleted.has(learnStep))learnCompleted.delete(learnStep);else learnCompleted.add(learnStep);updateDirty();renderSidebar();scrollToActiveLearn()});
+ const prev=button('Previous',event=>{if(busy)return;learnStep--;updateDirty();refreshLearnAfterAction(event,'navigate')});prev.disabled=learnStep===0;
+ const next=button('Next',event=>{if(busy)return;learnStep++;updateDirty();refreshLearnAfterAction(event,'navigate')});next.disabled=learnStep>=steps.length-1;
+ const mark=button(learnCompleted.has(learnStep)?'Uncheck step':'Mark step checked',event=>{if(busy)return;if(learnCompleted.has(learnStep))learnCompleted.delete(learnStep);else learnCompleted.add(learnStep);updateDirty();refreshLearnAfterAction(event,'mark')});mark.dataset.learnControl='mark';
  actions.append(open,button('Run website',()=>runPreview()));guide.append(actions);section('Reflect',instruction.reflect,'reflect');if(instruction.extend)section('Extend your learning',instruction.extend,'extend');const navigation=document.createElement('div');navigation.className='learn-actions learn-navigation';navigation.append(prev,next,mark);guide.append(navigation,text('small','Step checks are self-reported, not grades. Save to preserve your place and checked activities. JSON project backups and recovery include learning progress; website ZIP files contain source only.'));
  if(learnStep===steps.length-1||learnCompleted.size===steps.length){const compare=document.createElement('div');compare.className='learn-comparison';const link=document.createElement('a');link.className='learn-comparison-link';link.href='./learn-completed.html?lesson='+encodeURIComponent(lesson.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View completed example ↗';compare.append(text('h4','Compare your work'),text('p','See one possible finished result, with its source and running preview. Opens in a new read-only tab; your project stays unchanged.'),link);guide.append(compare)}
 
