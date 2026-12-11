@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Code Pro">
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="#285e8d"/>
+  <path d="M23 19 L10 32 L23 45 M41 19 L54 32 L41 45" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M37 15 L27 49" fill="none" stroke="#8bd4ff" stroke-width="5" stroke-linecap="round"/>
+</svg>
