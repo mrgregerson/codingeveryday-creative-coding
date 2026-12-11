@@ -6,10 +6,11 @@ import {languageFor} from './project-tree.js';
 import {monaco,sourceEditorOptions} from './monaco-source.js';
 const $=id=>document.getElementById(id),host=$('reference-host');
 let project=null,files={},assets={},selected='',route=null;
-const models=new Map(),views=new Map();let font=14,theme='vs-dark';
+const models=new Map(),views=new Map();let font=14,theme='vs-dark',wordWrap='on';
 // Read the learner's visual preference, but do not write any workspace state.
-try{const p=JSON.parse(localStorage.getItem('ced.wspro.layout.v1')||'{}');if(p.theme==='light')theme='vs';if(Number.isInteger(p.font)&&p.font>=11&&p.font<=24)font=p.font}catch{}
-const editor=monaco.editor.create($('comparison-source'),{...sourceEditorOptions,model:null,readOnly:true,domReadOnly:true,fontSize:font,theme,ariaLabel:'Read-only example source',wordWrap:'off',contextmenu:true});
+try{const p=JSON.parse(localStorage.getItem('ced.wspro.layout.v1')||'{}');if(p.theme==='light')theme='vs';if(Number.isInteger(p.font)&&p.font>=11&&p.font<=24)font=p.font;if(['on','off'].includes(p.wordWrap))wordWrap=p.wordWrap}catch{}
+const editor=monaco.editor.create($('comparison-source'),{...sourceEditorOptions,model:null,readOnly:true,domReadOnly:true,fontSize:font,theme,ariaLabel:'Read-only example source',wordWrap,contextmenu:true});
+const wrapButton=$('reference-wrap');function syncWrap(){wrapButton.textContent='Word wrap: '+(wordWrap==='on'?'On':'Off');wrapButton.setAttribute('aria-pressed',String(wordWrap==='on'))}wrapButton.onclick=()=>{wordWrap=wordWrap==='on'?'off':'on';editor.updateOptions({wordWrap});syncWrap()};syncWrap();
 const preview=createPreview(host,(kind,message)=>{if(kind==='ready')$('reference-status').textContent='Preview running';else if(['error','warn','network'].includes(kind))$('reference-status').textContent=message},({route:next,canBack,canForward})=>{route=next;$('reference-path').textContent=next?.path||'No page running';$('reference-back').disabled=!canBack;$('reference-forward').disabled=!canForward;$('reference-home').disabled=!next});
 function showFile(entry){
  if(editor.getModel()&&selected)views.set(selected,editor.saveViewState());selected=entry.path;$('comparison-path').textContent=entry.path;for(const b of $('comparison-files').querySelectorAll('button'))b.setAttribute('aria-current',String(b.dataset.path===selected));
