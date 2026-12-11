@@ -39,23 +39,23 @@ function cssUrls(source){
 const external=v=>/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(v);
 const mediaType={image:'image/',audio:'audio/',video:'video/'};
 export function diagnoseProject(files,assets={}){
- const issues=[],index=new Map(),all=Object.assign(Object.create(null),files,assets);let truncated=false,scanned=0;
+ const issues=[],index=new Map(),all=Object.assign(Object.create(null),files,assets);let truncated=false,scanned=0;const included=[],folded=Object.create(null);for(const p of Object.keys(all))folded[p.toLowerCase()]=p;
  const add=(path,offset,code,message,level='warning')=>{if(issues.length>=PROJECT_ISSUE_LIMIT){truncated=true;return}const source=files[path]||'',before=source.slice(0,offset),line=before.split('\n').length,column=offset-before.lastIndexOf('\n');issues.push({path,line,column,code,message,level})};
  function check(path,a,kind){
   if(!a)return;const value=a.value.trim();if(!value||value.includes('&')||value.includes('\\'))return;
   if(external(value)){if(!/^(?:data:|blob:|mailto:|tel:)/i.test(value))add(path,a.offset,'external-reference','External '+kind+' reference is not available in the isolated preview: '+value.slice(0,160),'info');return}
   if(kind==='page'){
    const route=resolvePage(value,files,path);
-   if(!route){add(path,a.offset,'missing-page','Missing or unsupported page: '+value.slice(0,160));return}
+   if(!route){const raw=value.split('#')[0],match=resolveLocal((raw.endsWith('/')?raw+'index.html':raw).toLowerCase(),folded,path.toLowerCase());if(match&&/\.html?$/i.test(folded[match]))add(path,a.offset,'path-case','Check path capitalization: '+value.slice(0,160)+'; project file is '+folded[match]);else add(path,a.offset,'missing-page','Missing or unsupported page: '+value.slice(0,160));return}
    if(route.fragment&&!index.get(route.path)?.ids.has(route.fragment))add(path,a.offset,'missing-fragment','Anchor #'+route.fragment+' was not found in the static HTML of '+route.path+' (it may be created by JavaScript).');
    return;
   }
   if(kind==='css-image'&&value.startsWith('#'))return;
   const resolved=resolveLocal(value,all,path);
-  if(!resolved){add(path,a.offset,'missing-'+kind,'Missing or unsupported '+kind+' reference: '+value.slice(0,160));return}
+  if(!resolved){const match=resolveLocal(value.toLowerCase(),folded,path.toLowerCase());if(match)add(path,a.offset,'path-case','Check path capitalization: '+value.slice(0,160)+'; project file is '+folded[match]);else add(path,a.offset,'missing-'+kind,'Missing or unsupported '+kind+' reference: '+value.slice(0,160));return}
   if(kind==='stylesheet'&&!/\.css$/i.test(resolved)||kind==='script'&&!/\.js$/i.test(resolved)||mediaType[kind]&&!assets[resolved]?.mime?.startsWith(mediaType[kind])||kind==='css-image'&&!assets[resolved]?.mime?.startsWith('image/'))add(path,a.offset,'wrong-type','Reference is not a supported '+kind+' file: '+value.slice(0,160));
  }
- for(const [path,source] of Object.entries(files)){if(typeof source!=='string'||source.length>250000)continue;scanned+=source.length;if(scanned>1500000){truncated=true;break}if(/\.html?$/i.test(path)){const tags=htmlTags(source),ids=new Set();for(const {attrs} of tags)if(attrs.id?.value){const id=attrs.id.value;if(ids.has(id))add(path,attrs.id.offset,'duplicate-id','Duplicate HTML ID: '+id.slice(0,160));ids.add(id)}index.set(path,{tags,ids})}}
+ for(const [path,source] of Object.entries(files)){if(typeof source!=='string'||source.length>250000){truncated=true;continue}scanned+=source.length;if(scanned>1500000){truncated=true;break}included.push([path,source]);if(/\.html?$/i.test(path)){const tags=htmlTags(source),ids=new Set();for(const {attrs} of tags)if(attrs.id?.value){const id=attrs.id.value;if(ids.has(id))add(path,attrs.id.offset,'duplicate-id','Duplicate HTML ID: '+id.slice(0,160));ids.add(id)}index.set(path,{tags,ids})}}
  if(!Object.hasOwn(files,'index.html'))add('',0,'missing-entry','Create index.html at the project root before running.','error');
  for(const [path,{tags}] of index){
   for(const {tag,attrs:a,offset,css} of tags){
@@ -71,6 +71,6 @@ export function diagnoseProject(files,assets={}){
    if(a.style)for(const url of cssUrls(a.style.value))check(path,{value:url.value,offset:a.style.offset+url.offset},'css-image');
   }
  }
- for(const [path,source] of Object.entries(files))if(typeof source==='string'&&source.length<=250000&&/\.css$/i.test(path))for(const a of cssUrls(source))check(path,a,'css-image');
+ for(const [path,source] of included)if(/\.css$/i.test(path))for(const a of cssUrls(source))check(path,a,'css-image');
  return {issues,truncated,htmlFiles:index.size};
 }
