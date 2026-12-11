@@ -1,22 +1,24 @@
 import {ProjectTree,validatePath} from './project-tree.js';
+import {decodeImage,validateImages} from './media-codec.js';
 export const FORMAT='ced-web-pro',VERSION=2,MAX_BACKUP=8_000_000;
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
 export function projectName(name){if(typeof name!=='string'||!name.trim()||name.trim().length>80||/[\x00-\x1f\x7f]/.test(name))throw Error('Enter a project name (1–80 characters).');return name.trim()}
 export function validateProject(raw){
- if(!plain(raw)||raw.format!==FORMAT||![1,2].includes(raw.version)||!Array.isArray(raw.entries)||raw.entries.length>200)throw Error('Unsupported or invalid Professional project backup.');
+ if(!plain(raw)||raw.format!==FORMAT||![1,2,3].includes(raw.version)||!Array.isArray(raw.entries)||raw.entries.length>200)throw Error('Unsupported or invalid Professional project backup.');
  const name=projectName(raw.name);let size=0;
- const entries=raw.entries.map(n=>{if(!plain(n)||!['file','folder'].includes(n.kind))throw Error('Invalid project entry.');validatePath(n.path);const base={id:n.id,path:n.path,kind:n.kind};if(n.kind==='folder'){if(Object.hasOwn(n,'text'))throw Error('Folder contains unexpected text.');return base}if(typeof n.text!=='string'||n.text.length>250000||(size+=n.text.length)>1500000)throw Error('Project exceeds text limits (250,000 characters/file, 1,500,000 total).');return {...base,text:n.text}});
+ const entries=raw.entries.map(n=>{if(!plain(n)||!['file','folder'].includes(n.kind))throw Error('Invalid project entry.');validatePath(n.path);const base={id:n.id,path:n.path,kind:n.kind};if(n.kind==='folder'){if(Object.hasOwn(n,'text')||Object.hasOwn(n,'asset'))throw Error('Folder contains unexpected data.');return base}if(Object.hasOwn(n,'asset')){if(raw.version!==3||Object.hasOwn(n,'text'))throw Error('Invalid image entry.');decodeImage(n.path,n.asset);return {...base,asset:{mime:n.asset.mime,base64:n.asset.base64,size:n.asset.size}}}if(typeof n.text!=='string'||n.text.length>250000||(size+=n.text.length)>1500000)throw Error('Project exceeds text limits (250,000 characters/file, 1,500,000 total).');return {...base,text:n.text}});
+ const images=entries.filter(n=>n.asset);validateImages(images);
  ProjectTree.restore(entries);
- const files=new Set(entries.filter(n=>n.kind==='file').map(n=>n.path)),folders=new Set(entries.filter(n=>n.kind==='folder').map(n=>n.path));
- const v=raw.version===2?raw.workspace:null;
+ const files=new Set(entries.filter(n=>n.kind==='file'&&!n.asset).map(n=>n.path)),assetPaths=new Set(images.map(n=>n.path)),folders=new Set(entries.filter(n=>n.kind==='folder').map(n=>n.path));
+ const v=raw.version>=2?raw.workspace:null;
  if(v!=null&&!plain(v))throw Error('Invalid workspace state.');
  if(v&&(!Array.isArray(v.tabs)||v.tabs.length>200||!Array.isArray(v.expanded)||v.expanded.length>200))throw Error('Invalid workspace state.');
  const tabs=v?[...new Set(v.tabs.filter(x=>typeof x==='string'&&files.has(x)))]:files.has('index.html')?['index.html']:[...files].slice(0,1);
  const active=v?(tabs.includes(v.active)?v.active:tabs[0]||null):tabs[0]||null;
- const selected=v&&typeof v.selected==='string'&&(files.has(v.selected)||folders.has(v.selected))?v.selected:active||'';
+ const selected=v&&typeof v.selected==='string'&&(files.has(v.selected)||folders.has(v.selected)||assetPaths.has(v.selected))?v.selected:active||'';
  const expanded=v?[...new Set(v.expanded.filter(x=>typeof x==='string'&&folders.has(x)))]:[];
  const cursor=v&&plain(v.cursor)&&Number.isInteger(v.cursor.lineNumber)&&v.cursor.lineNumber>0&&Number.isInteger(v.cursor.column)&&v.cursor.column>0?{lineNumber:v.cursor.lineNumber,column:v.cursor.column}:null;
- return {format:FORMAT,version:VERSION,name,entries,workspace:{tabs,active,selected,expanded,cursor}};
+ return {format:FORMAT,version:images.length?3:VERSION,name,entries,workspace:{tabs,active,selected,expanded,cursor}};
 }
 export function fromSourceMap(files,name='Imported website'){
  if(!plain(files)||Object.keys(files).length>200||Object.values(files).some(x=>typeof x!=='string'))throw Error('Unsupported source map.');
