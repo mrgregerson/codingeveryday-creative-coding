@@ -1,0 +1,2 @@
+export const svgText='<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" viewBox="0 0 80 40"><title>Maker logo</title><defs><linearGradient id="blue"><stop offset="0%" stop-color="#285e8d"/><stop offset="100%" stop-color="#8bd4ff"/></linearGradient></defs><rect width="80" height="40" rx="5" fill="url(#blue)"/><path d="M20 10 L10 20 L20 30 M60 10 L70 20 L60 30" stroke="white" stroke-width="3" fill="none"/></svg>';
+export const svgBytes=new TextEncoder().encode(svgText);
