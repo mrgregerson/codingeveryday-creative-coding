@@ -4,7 +4,7 @@ const expected='0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d
 if(createHash('sha256').update(await readFile('package-lock.json')).digest('hex')!==expected)throw Error('Unexpected dependency lockfile; review before publishing.');
 const original=await readFile('dist/workbench.html','utf8');
 if(!original.includes('id="workbench"')||!original.includes('id="preview-host"'))throw Error('Workbench build missing');
-const html=original.replace('Development · TEST-02E','Development · TEST-02E — testing only');
+const html=original.replace('Development · TEST-03A','Development · TEST-03A — testing only');
 await writeFile('dist/workbench.html',html);await writeFile('dist/index.html',html);
 for(const pkg of ['monaco-editor','ace-builds']){
  const dest='dist/licenses/'+pkg;await mkdir(dest,{recursive:true});const names=(await readdir('node_modules/'+pkg,{withFileTypes:true})).filter(x=>x.isFile()&&/^(license|copying)|notice/i.test(x.name)).map(x=>x.name);
@@ -16,5 +16,5 @@ await writeFile('dist/_headers',[
  '/*','  X-Robots-Tag: noindex, nofollow, noarchive','  X-Content-Type-Options: nosniff','  Referrer-Policy: no-referrer','  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',''
 ].join('\n'));
 await writeFile('dist/robots.txt','User-agent: *\nDisallow: /\n');
-await writeFile('dist/release.json',JSON.stringify({version:'WS-PRO-TEST-02E',verifiedBaseline:'256dc02f32d02359eaf92af5d7c390937b4f6061',candidateParent:'256dc02f32d02359eaf92af5d7c390937b4f6061',hostingCommit:process.env.CF_PAGES_COMMIT_SHA||process.env.GITHUB_SHA||null,developmentOnly:true},null,2)+'\n');
+await writeFile('dist/release.json',JSON.stringify({version:'WS-PRO-TEST-03A',verifiedBaseline:'43609ae0033f9ab1a5ae884366a1adae8e671074',candidateParent:'43609ae0033f9ab1a5ae884366a1adae8e671074',hostingCommit:process.env.CF_PAGES_COMMIT_SHA||process.env.GITHUB_SHA||null,developmentOnly:true},null,2)+'\n');
 console.log('Professional workbench hosting output prepared in dist; index.html opens full workbench.');

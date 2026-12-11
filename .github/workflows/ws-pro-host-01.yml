@@ -52,6 +52,8 @@ jobs:
             const svg=await res.text();
             assert.ok(svg.includes('#285e8d')&&svg.includes('#8bd4ff')&&svg.includes('M23 19 L10 32 L23 45'));
             console.log('Code Pro SVG favicon verified: '+href);
+            await page.locator('#welcome-workspace').waitFor();
+            await page.getByRole('button',{name:'Close Welcome'}).click();
             await page.locator('#preview-pane [data-command=run]').click();
             const frame=page.frameLocator('#preview-host iframe');
             await frame.getByRole('heading',{name:'Maker Club'}).waitFor();

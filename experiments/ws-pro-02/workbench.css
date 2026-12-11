@@ -36,3 +36,29 @@
 .sidebar .learn-active-header h3{color:#fff;margin:0 0 6px;font-size:13px}.sidebar .learn-active-header p{color:#e5f2ff;margin:5px 0;font-weight:600}
 
 .learn-comparison{border-top:1px solid var(--border);padding-top:8px;margin-top:10px}.learn-comparison-link{display:block;background:#244f78;color:#fff;border:1px solid #78b1df;text-decoration:none;padding:8px;border-radius:4px;text-align:center;font-size:12px;font-weight:600}.learn-comparison-link:hover{background:#326a98}.learn-comparison-link:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* Welcome is an application view, never part of the project tree. */
+#welcome-workspace[hidden],#welcome-templates[hidden]{display:none!important}
+.workbench[data-welcome=true]{grid-template-columns:46px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+.workbench[data-welcome=true]>#sidebar,.workbench[data-welcome=true]>#sidebar-grip,.workbench[data-welcome=true]>#workspace{display:none!important}
+.workbench[data-welcome=true]>.activity{grid-column:1;grid-row:1}
+#welcome-workspace{grid-column:2/-1;grid-row:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+.welcome-tab{display:flex;align-items:center;gap:8px;min-height:33px;padding:0 12px;background:var(--bar);border-bottom:1px solid var(--border)}
+#welcome-continue{margin-left:auto;border:1px solid var(--border)}
+.welcome-scroll{flex:1;min-height:0;overflow:auto}
+.welcome-inner{max-width:980px;margin:auto;padding:clamp(20px,5vw,64px);line-height:1.5}
+.welcome-inner h1{font-size:clamp(26px,4vw,40px);margin:0;font-weight:600}
+.welcome-subtitle{font-size:19px;color:var(--muted);margin:0 0 12px}
+.welcome-inner h2{font-size:17px;margin:20px 0 8px}
+.welcome-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,4vw,48px)}
+.welcome-links,.welcome-lessons,#welcome-recent,#welcome-templates{display:flex;flex-direction:column;gap:5px;min-width:0}
+.welcome-links>button,.welcome-link,#welcome-recent button,#welcome-templates button{display:block;text-align:left;white-space:normal;overflow-wrap:anywhere;color:var(--focus);padding:7px 5px}
+#welcome-templates{padding-left:15px;border-left:2px solid var(--border)}
+.welcome-lessons button,.welcome-presets button{display:flex;flex-direction:column;gap:3px;white-space:normal;text-align:left;border:1px solid var(--border);background:var(--surface);padding:9px 12px;overflow-wrap:anywhere}
+.welcome-lessons button span,.welcome-presets button span,.welcome-note{color:var(--muted);font-size:12px}
+.welcome-lessons button:hover,.welcome-presets button:hover{background:var(--active)}
+.welcome-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.welcome-startup{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:24px}
+.welcome-footer{text-align:center}
+#welcome-message{color:var(--muted);min-height:1em}
+@media(max-width:680px){.welcome-columns,.welcome-presets{grid-template-columns:1fr}.welcome-inner{padding:18px}.welcome-tab{padding:0 5px}.welcome-tab button{white-space:normal}}
