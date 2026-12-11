@@ -1,5 +1,6 @@
 import {ProjectTree,validatePath} from './project-tree.js';
 import {validateProject,projectName} from './project-store.js';
+import {imageMime,encodeImage,decodeImage} from './media-codec.js';
 export const ZIP_LIMIT=8_000_000,EXPANDED_LIMIT=6_000_000;
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 const table=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
@@ -11,8 +12,8 @@ function fail(message){throw Error('Invalid or unsupported ZIP: '+message)}
 function concat(parts){const a=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let i=0;for(const p of parts){a.set(p,i);i+=p.length}return a}
 export function exportZip(project){
  const p=validateProject(project),parts=[],central=[];let offset=0;
- for(const n of p.entries){const folder=n.kind==='folder';if(!folder){textPath(n.path);assertText(n.text)}
-  const path=enc.encode(n.path+(folder?'/':'')),bytes=folder?new Uint8Array():enc.encode(n.text),crc=crc32(bytes);
+ for(const n of p.entries){const folder=n.kind==='folder';if(!folder&&!n.asset){textPath(n.path);assertText(n.text)}
+  const path=enc.encode(n.path+(folder?'/':'')),bytes=folder?new Uint8Array():n.asset?decodeImage(n.path,n.asset):enc.encode(n.text),crc=crc32(bytes);
   const local=new Uint8Array(30+path.length),l=new DataView(local.buffer);l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(6,0x800,true);l.setUint16(12,33,true);l.setUint32(14,crc,true);l.setUint32(18,bytes.length,true);l.setUint32(22,bytes.length,true);l.setUint16(26,path.length,true);local.set(path,30);
   const entry=new Uint8Array(46+path.length),c=new DataView(entry.buffer);c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);c.setUint16(14,33,true);c.setUint32(16,crc,true);c.setUint32(20,bytes.length,true);c.setUint32(24,bytes.length,true);c.setUint16(28,path.length,true);c.setUint32(38,folder?16:0,true);c.setUint32(42,offset,true);entry.set(path,46);parts.push(local,bytes);central.push(entry);offset+=local.length+bytes.length;
  }
@@ -35,7 +36,7 @@ export async function importZip(input,name='Imported website'){
   if(next>end||!nl||disk||flags&~0x080e||![0,8].includes(method))fail('unsupported encryption, flags or compression');
   const mode=external>>>16,kind=mode&0xf000;if((made>>>8)===3&&kind&&kind!==0x8000&&kind!==0x4000)fail('symlink or special file');
   const pathRaw=dec.decode(a.subarray(cursor+46,cursor+46+nl)),folder=pathRaw.endsWith('/'),path=pathRaw.replace(/\/$/,'');validatePath(path);if(seen.has(path.toLowerCase()))fail('duplicate path '+path);seen.add(path.toLowerCase());
-  if(folder){if(expanded!==0)fail('directory contains data')}else{textPath(path);if(expanded>1_000_000)fail('entry exceeds expanded byte limit')}
+  if(folder){if(expanded!==0)fail('directory contains data')}else{if(!imageMime(path))textPath(path);if(expanded>1_000_000)fail('entry exceeds expanded byte limit')}
   total+=expanded;if(total>EXPANDED_LIMIT)fail('expanded archive exceeds limit');
   if(off+30>start||u32(off)!==0x04034b50||u16(off+6)!==flags||u16(off+8)!==method)fail('local header mismatch');
   const ln=u16(off+26),lx=u16(off+28),dataStart=off+30+ln+lx,dataEnd=dataStart+compressed;
@@ -51,6 +52,6 @@ export async function importZip(input,name='Imported website'){
  // Validate every name and tree relationship before decoding any source.
  for(const r of records){const parts=r.path.split('/');for(let i=1;i<parts.length;i++){const dir=parts.slice(0,i).join('/');if(!tree.get(dir))tree.create(dir,'folder');else if(tree.get(dir).kind!=='folder')fail('file/folder conflict')}
   if(tree.get(r.path)){if(!r.folder||tree.get(r.path).kind!=='folder')fail('file/folder conflict')}else tree.create(r.path,r.folder?'folder':'file')}
- for(const r of records){const packed=a.subarray(r.dataStart,r.dataEnd),bytes=r.method===0?packed:await inflate(packed,r.expanded);if(bytes.length!==r.expanded||crc32(bytes)!==r.crc)fail('checksum mismatch: '+r.path);if(!r.folder){const s=dec.decode(bytes);assertText(s);contents.set(r.path,s)}}
- return validateProject({format:'ced-web-pro',version:1,name:projectName(name),entries:tree.entries().map(n=>n.kind==='file'?{...n,text:contents.get(n.path)}:n)})
+ for(const r of records){const packed=a.subarray(r.dataStart,r.dataEnd),bytes=r.method===0?packed:await inflate(packed,r.expanded);if(bytes.length!==r.expanded||crc32(bytes)!==r.crc)fail('checksum mismatch: '+r.path);if(!r.folder){if(imageMime(r.path))contents.set(r.path,{asset:encodeImage(r.path,bytes)});else{const s=dec.decode(bytes);assertText(s);contents.set(r.path,{text:s})}}}
+ return validateProject({format:'ced-web-pro',version:3,name:projectName(name),entries:tree.entries().map(n=>n.kind==='file'?{...n,...contents.get(n.path)}:n)})
 }
