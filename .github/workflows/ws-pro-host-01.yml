@@ -1,13 +1,13 @@
 name: WS-PRO-HOST-01 verify hosting entrypoint
 on:
   push:
-    branches: [web-studio-professional-live]
+    branches: [web-studio-professional-live, experiment/ws-pro-brand-01-favicon]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   hosting:
-    if: github.ref == 'refs/heads/web-studio-professional-live'
+    if: github.ref == 'refs/heads/web-studio-professional-live' || github.ref == 'refs/heads/experiment/ws-pro-brand-01-favicon'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -42,6 +42,16 @@ jobs:
             const errors=[];page.on('pageerror',e=>errors.push(String(e)));
             await page.goto('http://127.0.0.1:4173/');
             await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');
+            const icon=page.locator('link[rel="icon"]');
+            assert.equal(await icon.count(),1);
+            const href=await icon.getAttribute('href');
+            assert.match(href,/code-pro-[A-Za-z0-9_-]+\.svg$/);
+            const res=await page.request.get(new URL(href,page.url()).href);
+            assert.equal(res.status(),200);
+            assert.match(res.headers()['content-type'],/image\/svg\+xml/);
+            const svg=await res.text();
+            assert.ok(svg.includes('#285e8d')&&svg.includes('#8bd4ff')&&svg.includes('M23 19 L10 32 L23 45'));
+            console.log('Code Pro SVG favicon verified: '+href);
             await page.locator('#preview-pane [data-command=run]').click();
             const frame=page.frameLocator('#preview-host iframe');
             await frame.getByRole('heading',{name:'Maker Club'}).waitFor();
