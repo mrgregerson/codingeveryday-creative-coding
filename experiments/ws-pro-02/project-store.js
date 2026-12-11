@@ -1,12 +1,13 @@
 import {ProjectTree,validatePath} from './project-tree.js';
 import {decodeImage,validateImages} from './media-codec.js';
+import {validateLearning} from './learning-progress.js';
 export const FORMAT='ced-web-pro',VERSION=2,MAX_BACKUP=8_000_000;
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
 export function projectName(name){if(typeof name!=='string'||!name.trim()||name.trim().length>80||/[\x00-\x1f\x7f]/.test(name))throw Error('Enter a project name (1–80 characters).');return name.trim()}
 export function validateProject(raw){
- if(!plain(raw)||raw.format!==FORMAT||![1,2,3].includes(raw.version)||!Array.isArray(raw.entries)||raw.entries.length>200)throw Error('Unsupported or invalid Professional project backup.');
+ if(!plain(raw)||raw.format!==FORMAT||![1,2,3,4].includes(raw.version)||!Array.isArray(raw.entries)||raw.entries.length>200)throw Error('Unsupported or invalid Professional project backup.');
  const name=projectName(raw.name);let size=0;
- const entries=raw.entries.map(n=>{if(!plain(n)||!['file','folder'].includes(n.kind))throw Error('Invalid project entry.');validatePath(n.path);const base={id:n.id,path:n.path,kind:n.kind};if(n.kind==='folder'){if(Object.hasOwn(n,'text')||Object.hasOwn(n,'asset'))throw Error('Folder contains unexpected data.');return base}if(Object.hasOwn(n,'asset')){if(raw.version!==3||Object.hasOwn(n,'text'))throw Error('Invalid image entry.');decodeImage(n.path,n.asset);return {...base,asset:{mime:n.asset.mime,base64:n.asset.base64,size:n.asset.size}}}if(typeof n.text!=='string'||n.text.length>250000||(size+=n.text.length)>1500000)throw Error('Project exceeds text limits (250,000 characters/file, 1,500,000 total).');return {...base,text:n.text}});
+ const entries=raw.entries.map(n=>{if(!plain(n)||!['file','folder'].includes(n.kind))throw Error('Invalid project entry.');validatePath(n.path);const base={id:n.id,path:n.path,kind:n.kind};if(n.kind==='folder'){if(Object.hasOwn(n,'text')||Object.hasOwn(n,'asset'))throw Error('Folder contains unexpected data.');return base}if(Object.hasOwn(n,'asset')){if(![3,4].includes(raw.version)||Object.hasOwn(n,'text'))throw Error('Invalid image entry.');decodeImage(n.path,n.asset);return {...base,asset:{mime:n.asset.mime,base64:n.asset.base64,size:n.asset.size}}}if(typeof n.text!=='string'||n.text.length>250000||(size+=n.text.length)>1500000)throw Error('Project exceeds text limits (250,000 characters/file, 1,500,000 total).');return {...base,text:n.text}});
  const images=entries.filter(n=>n.asset);validateImages(images);
  ProjectTree.restore(entries);
  const files=new Set(entries.filter(n=>n.kind==='file'&&!n.asset).map(n=>n.path)),assetPaths=new Set(images.map(n=>n.path)),folders=new Set(entries.filter(n=>n.kind==='folder').map(n=>n.path));
@@ -18,7 +19,9 @@ export function validateProject(raw){
  const selected=v&&typeof v.selected==='string'&&(files.has(v.selected)||folders.has(v.selected)||assetPaths.has(v.selected))?v.selected:active||'';
  const expanded=v?[...new Set(v.expanded.filter(x=>typeof x==='string'&&folders.has(x)))]:[];
  const cursor=v&&plain(v.cursor)&&Number.isInteger(v.cursor.lineNumber)&&v.cursor.lineNumber>0&&Number.isInteger(v.cursor.column)&&v.cursor.column>0?{lineNumber:v.cursor.lineNumber,column:v.cursor.column}:null;
- return {format:FORMAT,version:images.length?3:VERSION,name,entries,workspace:{tabs,active,selected,expanded,cursor}};
+ const learning=raw.version===4?validateLearning(raw.learning,entries):null;
+ if(raw.version!==4&&Object.hasOwn(raw,'learning'))throw Error('Learning metadata requires project version 4.');
+ return {format:FORMAT,version:learning?4:images.length?3:VERSION,name,entries,workspace:{tabs,active,selected,expanded,cursor},...(learning?{learning}:{})};
 }
 export function fromSourceMap(files,name='Imported website'){
  if(!plain(files)||Object.keys(files).length>200||Object.values(files).some(x=>typeof x!=='string'))throw Error('Unsupported source map.');
@@ -37,7 +40,7 @@ export function importProject(raw){
  }
  return fromSourceMap(raw);
 }
-export function contentSignature(project){return JSON.stringify([project.name,[...project.entries].sort((a,b)=>a.path.localeCompare(b.path))])}
+export function contentSignature(project){return JSON.stringify([project.name,[...project.entries].sort((a,b)=>a.path.localeCompare(b.path)),project.learning??null])}
 export const HISTORY_LIMIT=8,HISTORY_CHARS=3_000_000;
 export function nextHistory(old,project){
  if(!old)return [];
@@ -51,7 +54,7 @@ export function openProjectStore(factory=globalThis.indexedDB){
 }
 async function transaction(mode,operation){const db=await openProjectStore();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('projects',mode),store=tx.objectStore('projects');let result,reason;tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(reason||tx.error||Error('Project transaction aborted.'));tx.onerror=()=>{};const done=x=>{result=x};const fail=e=>{reason=e;try{tx.abort()}catch{reject(e)}};try{operation(store,done,fail)}catch(e){fail(e)}})}finally{db.close()}}
 export const projectStore={
- list:()=>transaction('readonly',(s,done)=>{const r=s.getAll();r.onsuccess=()=>done(r.result.map(x=>({id:x.id,name:x.project?.name||'Unknown',revision:x.revision,updated:x.updated,lastOpened:x.lastOpened||x.updated})).sort((a,b)=>b.lastOpened-a.lastOpened))}),
+ list:()=>transaction('readonly',(s,done)=>{const r=s.getAll();r.onsuccess=()=>done(r.result.map(x=>({id:x.id,name:x.project?.name||'Unknown',revision:x.revision,updated:x.updated,lastOpened:x.lastOpened||x.updated,learning:x.project?.learning?{lesson:x.project.learning.lesson,checked:x.project.learning.checked?.length||0}:null})).sort((a,b)=>b.lastOpened-a.lastOpened))}),
  get:id=>transaction('readonly',(s,done)=>{const r=s.get(id);r.onsuccess=()=>done(r.result||null)}),
  touch:id=>transaction('readwrite',(s,done)=>{const r=s.get(id);r.onsuccess=()=>{if(!r.result){done(false);return}const w=s.put({...r.result,lastOpened:Date.now()});w.onsuccess=()=>done(true)}}),
  save:(id,expected,project)=>{const clean=validateProject(project);return transaction('readwrite',(s,done,fail)=>{const r=s.get(id);r.onsuccess=()=>{try{const old=r.result;if(expected===null?!!old:!old||old.revision!==expected)throw Error('Saved project changed in another tab or no longer exists. Use Save As to keep your copy.');const now=Date.now();const record={id,revision:(old?.revision||0)+1,updated:now,lastOpened:now,project:clean,history:nextHistory(old,clean)};const write=s.put(record);write.onsuccess=()=>done(record)}catch(e){fail(e)}}})},

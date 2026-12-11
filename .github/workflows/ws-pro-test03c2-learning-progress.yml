@@ -1,0 +1,157 @@
+name: WS-PRO-TEST-03C2 persistent learning progress
+on:
+  push:
+    branches: [experiment/ws-pro-test03c-learning-progress]
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-test03c-learning-progress.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    if: github.ref == 'refs/heads/experiment/ws-pro-test03c-learning-progress'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate tree and runtime helpers
+        run: |
+          python3 zip-fixtures.py
+          node compressed-audio-fixtures.mjs
+          node video-fixtures.mjs
+          node --test project-tree.test.mjs preview-runtime.test.mjs project-store.test.mjs recovery-store.test.mjs project-zip.test.mjs media-codec.test.mjs media-project.test.mjs image-references.test.mjs svg-image-profile.test.mjs wav-profile.test.mjs compressed-audio-profile.test.mjs video-profile.test.mjs debug-console.test.mjs element-inspector.test.mjs project-diagnostics.test.mjs learn-samples.test.mjs preview-fit.test.mjs learn-completed.test.mjs learn-readable.test.mjs learning-progress.test.mjs
+          python3 zip-fixtures.py --verify-export
+          python3 -c "import zipfile,pathlib; z=zipfile.ZipFile('video-roundtrip.zip'); assert all(z.read('assets/'+f)==pathlib.Path(f).read_bytes() for f in ('clip.webm','clip.mp4'))"
+          python3 -c "import zipfile,pathlib; assert zipfile.ZipFile('wav-roundtrip.zip').read('assets/tone.wav') == pathlib.Path('wav-original.wav').read_bytes()"
+          python3 -c "import zipfile,pathlib; assert zipfile.ZipFile('svg-roundtrip.zip').read('assets/logo.svg') == pathlib.Path('svg-original.svg').read_bytes()"
+          python3 -c "import zipfile,pathlib; assert zipfile.ZipFile('media-roundtrip.zip').read('assets/logo.png') == pathlib.Path('media-original.png').read_bytes()"
+      - name: Verify and install locked dependencies
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
+      - name: Build and attach notices
+        run: |
+          npm run build
+          mkdir -p dist/licenses/monaco-editor dist/licenses/ace-builds
+          for pkg in monaco-editor ace-builds; do
+            find "node_modules/$pkg" -maxdepth 1 -type f \( -iname 'license*' -o -iname '*notice*' -o -iname 'copying*' \) -exec cp {} "dist/licenses/$pkg/" \;
+            find "dist/licenses/$pkg" -maxdepth 1 -type f -iname 'license*' | grep -q .
+          done
+          cp PORTABLE-TEST.md dist/READ-ME-FIRST.md
+          cp package-lock.json dist/package-lock.json
+          printf '%s\n' "$GITHUB_SHA" > dist/BUILD-COMMIT.txt
+          (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum) > file-manifest.sha256
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Regression, recovery and portable ZIP
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/workbench.html >/dev/null && break; sleep 1; done
+          npm test
+          # Existing suites exercise the editor with the startup preference disabled.
+          python3 seed-regression-welcome.py
+          node workbench-test.mjs
+          node filesystem-test.mjs
+          node runtime-test.mjs
+          node projects-test.mjs
+          node recovery-test.mjs
+          node zip-browser-test.mjs
+          python3 -m zipfile -t browser-export.zip
+          (cd dist && sha256sum -c ../file-manifest.sha256)
+          # Preserve editor lab smoke before mapping hosted root to Workbench.
+          node prepare-hosting.mjs
+          cmp dist/index.html dist/workbench.html
+          (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum) > file-manifest.sha256
+          node multipage-test.mjs
+          node responsive-test.mjs
+          node media-browser-test.mjs
+          node image-references-browser-test.mjs
+          node svg-browser-test.mjs
+          node wav-browser-test.mjs
+          node compressed-audio-browser-test.mjs
+          node video-browser-test.mjs
+          node debug-console-browser-test.mjs
+          node element-inspector-browser-test.mjs
+          node project-diagnostics-browser-test.mjs
+          node learn-samples-browser-test.mjs
+          node preview-fit-browser-test.mjs
+          node learn-active-browser-test.mjs
+          node learn-completed-browser-test.mjs
+          node learn-readable-browser-test.mjs
+          node welcome-browser-test.mjs
+          node learn-progress-journey.mjs
+          python3 -m zipfile -t learn-portable.zip
+          python3 -c "import zipfile,pathlib; z=zipfile.ZipFile('video-browser-export.zip'); import json; r=json.loads(pathlib.Path('video-report.json').read_text()); assert z.read('assets/clip.webm')==z.read('assets/alternate.webm')==pathlib.Path('clip.webm').read_bytes(); assert (z.read('assets/clip.mp4')==pathlib.Path('clip.mp4').read_bytes()) if r['mp4']['decoded'] else 'assets/clip.mp4' not in z.namelist()"
+          python3 -c "import zipfile,pathlib; z=zipfile.ZipFile('compressed-browser-export.zip'); assert all(z.read('assets/'+f)==pathlib.Path(f).read_bytes() for f in ('tone.mp3','tone.ogg','tone.opus'))"
+          python3 -c "import zipfile,pathlib; assert zipfile.ZipFile('wav-browser-export.zip').read('assets/tone.wav') == pathlib.Path('wav-original.wav').read_bytes()"
+          python3 -c "import zipfile,pathlib; assert zipfile.ZipFile('svg-browser-export.zip').read('assets/logo.svg') == pathlib.Path('svg-original.svg').read_bytes()"
+          python3 -c "import zipfile,pathlib; assert zipfile.ZipFile('media-browser-export.zip').read('assets/logo.png') == pathlib.Path('media-original.png').read_bytes()"
+          (cd dist && sha256sum -c ../file-manifest.sha256)
+      - name: Package tested build
+        run: |
+          cp file-manifest.sha256 dist/FILE-MANIFEST.sha256
+          (cd dist && zip -q -r ../ws-pro-test03c2-workbench.zip .)
+          sha256sum ws-pro-test03c2-workbench.zip > archive.sha256
+      - name: Upload local test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-pro-test03c2-local-workbench
+          path: |
+            experiments/ws-pro-02/ws-pro-test03c2-workbench.zip
+            experiments/ws-pro-02/archive.sha256
+          if-no-files-found: error
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-pro-test03c2-evidence
+          path: |
+            experiments/ws-pro-02/learn-journey-report.json
+            experiments/ws-pro-02/welcome-report.json
+            experiments/ws-pro-02/learn-readable-report.json
+            experiments/ws-pro-02/learn-completed-report.json
+            experiments/ws-pro-02/learn-active-report.json
+            experiments/ws-pro-02/preview-fit-report.json
+            experiments/ws-pro-02/learn-samples-report.json
+            experiments/ws-pro-02/learn-portable.zip
+            experiments/ws-pro-02/project-diagnostics-report.json
+            experiments/ws-pro-02/element-inspector-report.json
+            experiments/ws-pro-02/debug-console-report.json
+            experiments/ws-pro-02/video-report.json
+            experiments/ws-pro-02/video-roundtrip.zip
+            experiments/ws-pro-02/video-browser-export.zip
+            experiments/ws-pro-02/compressed-audio-report.json
+            experiments/ws-pro-02/compressed-roundtrip.zip
+            experiments/ws-pro-02/compressed-browser-export.zip
+            experiments/ws-pro-02/wav-report.json
+            experiments/ws-pro-02/wav-roundtrip.zip
+            experiments/ws-pro-02/wav-browser-export.zip
+            experiments/ws-pro-02/svg-report.json
+            experiments/ws-pro-02/svg-roundtrip.zip
+            experiments/ws-pro-02/svg-browser-export.zip
+            experiments/ws-pro-02/image-references-report.json
+            experiments/ws-pro-02/media-report.json
+            experiments/ws-pro-02/media-roundtrip.zip
+            experiments/ws-pro-02/media-browser-export.zip
+            experiments/ws-pro-02/responsive-report.json
+            experiments/ws-pro-02/multipage-report.json
+            experiments/ws-pro-02/dist/release.json
+            experiments/ws-pro-02/zip-report.json
+            experiments/ws-pro-02/browser-export.zip
+            experiments/ws-pro-02/zip-roundtrip.zip
+            experiments/ws-pro-02/recovery-report.json
+            experiments/ws-pro-02/projects-report.json
+            experiments/ws-pro-02/runtime-report.json
+            experiments/ws-pro-02/filesystem-report.json
+            experiments/ws-pro-02/workbench-report.json
+            experiments/ws-pro-02/editor-report.json
+            experiments/ws-pro-02/file-manifest.sha256
+            experiments/ws-pro-02/*.png
+            experiments/ws-pro-02/server.log
+          if-no-files-found: warn
