@@ -2,11 +2,13 @@
 // Signature checks are not full image decoding or a security certification.
 import {validatePath} from './project-tree.js';
 import {validateSvgBytes} from './svg-image-profile.js';
+import {validateWav} from './wav-profile.js';
 export const MEDIA_FILE_LIMIT=1_000_000,MEDIA_PROJECT_LIMIT=3_000_000;
 const types=Object.freeze({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml'});
 export function imageMime(path){
  validatePath(path);const ext=path.split('.').at(-1).toLowerCase();return Object.hasOwn(types,ext)?types[ext]:null;
 }
+export function mediaMime(path){validatePath(path);return /\.wav$/i.test(path)?'audio/wav':imageMime(path)}
 const starts=(bytes,values,offset=0)=>values.every((v,i)=>bytes[offset+i]===v);
 export function sniffImage(bytes){
  if(!(bytes instanceof Uint8Array))return null;
@@ -17,9 +19,9 @@ export function sniffImage(bytes){
  return null;
 }
 export function encodeImage(path,bytes){
- const mime=imageMime(path);
- if(!mime||!(bytes instanceof Uint8Array)||bytes.length<1||bytes.length>MEDIA_FILE_LIMIT||(mime!=='image/svg+xml'&&sniffImage(bytes)!==mime))throw Error('Unsupported, mismatched or oversized image: '+path);
- if(mime==='image/svg+xml')validateSvgBytes(bytes);
+ const mime=mediaMime(path);
+ if(!mime||!(bytes instanceof Uint8Array)||bytes.length<1||bytes.length>MEDIA_FILE_LIMIT||(mime!=='image/svg+xml'&&mime!=='audio/wav'&&sniffImage(bytes)!==mime))throw Error('Unsupported, mismatched or oversized image: '+path);
+ if(mime==='image/svg+xml')validateSvgBytes(bytes);if(mime==='audio/wav')validateWav(bytes);
  let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return {mime,base64:btoa(binary),size:bytes.length};
 }
@@ -32,12 +34,16 @@ export function decodeImage(path,asset){
 }
 export function validateImages(entries){
  let total=0;const seen=new Set();
- for(const {path,asset} of entries){const key=path.toLowerCase();if(seen.has(key))throw Error('Duplicate media path: '+path);seen.add(key);const bytes=decodeImage(path,asset);total+=bytes.length;if(total>MEDIA_PROJECT_LIMIT)throw Error('Project image limit exceeded.')}
+ for(const {path,asset} of entries){const key=path.toLowerCase();if(seen.has(key))throw Error('Duplicate media path: '+path);seen.add(key);const bytes=decodeImage(path,asset);total+=bytes.length;if(total>MEDIA_PROJECT_LIMIT)throw Error('Project media limit exceeded.')}
  return total;
 }
 
 export function relativeImagePath(from,to){const a=from.split('/').slice(0,-1),b=to.split('/');while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift()}return '../'.repeat(a.length)+b.join('/')}
 export async function verifyDecodedImage(path,asset){const bytes=decodeImage(path,asset);
+ if(asset.mime==='audio/wav'){
+  const info=validateWav(bytes),url=URL.createObjectURL(new Blob([bytes],{type:asset.mime})),audio=document.createElement('audio');let timer;
+  try{await new Promise((resolve,reject)=>{audio.preload='metadata';audio.onloadedmetadata=resolve;audio.onerror=()=>reject(Error('WAV metadata decode failed: '+path));timer=setTimeout(()=>reject(Error('WAV metadata timeout: '+path)),5000);audio.src=url;audio.load()});if(!Number.isFinite(audio.duration)||Math.abs(audio.duration-info.duration)>0.05)throw Error('WAV duration mismatch: '+path);return info}finally{clearTimeout(timer);audio.pause();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url)}
+ }
  if(asset.mime==='image/svg+xml'){
   const expected=validateSvgBytes(bytes),xml=new DOMParser().parseFromString(new TextDecoder('utf-8',{fatal:true}).decode(bytes),'image/svg+xml');
   if(xml.querySelector('parsererror')||xml.documentElement.namespaceURI!=='http://www.w3.org/2000/svg'||xml.documentElement.localName!=='svg')throw Error('SVG XML parsing failed: '+path);
