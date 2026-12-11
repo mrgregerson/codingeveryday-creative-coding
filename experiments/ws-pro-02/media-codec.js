@@ -3,12 +3,13 @@
 import {validatePath} from './project-tree.js';
 import {validateSvgBytes} from './svg-image-profile.js';
 import {validateWav} from './wav-profile.js';
+import {validateMp3,validateOgg,COMPRESSED_DURATION_LIMIT} from './compressed-audio-profile.js';
 export const MEDIA_FILE_LIMIT=1_000_000,MEDIA_PROJECT_LIMIT=3_000_000;
 const types=Object.freeze({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml'});
 export function imageMime(path){
  validatePath(path);const ext=path.split('.').at(-1).toLowerCase();return Object.hasOwn(types,ext)?types[ext]:null;
 }
-export function mediaMime(path){validatePath(path);return /\.wav$/i.test(path)?'audio/wav':imageMime(path)}
+export function mediaMime(path){validatePath(path);return /\.wav$/i.test(path)?'audio/wav':/\.mp3$/i.test(path)?'audio/mpeg':/\.(ogg|oga|opus)$/i.test(path)?'audio/ogg':imageMime(path)}
 const starts=(bytes,values,offset=0)=>values.every((v,i)=>bytes[offset+i]===v);
 export function sniffImage(bytes){
  if(!(bytes instanceof Uint8Array))return null;
@@ -20,8 +21,8 @@ export function sniffImage(bytes){
 }
 export function encodeImage(path,bytes){
  const mime=mediaMime(path);
- if(!mime||!(bytes instanceof Uint8Array)||bytes.length<1||bytes.length>MEDIA_FILE_LIMIT||(mime!=='image/svg+xml'&&mime!=='audio/wav'&&sniffImage(bytes)!==mime))throw Error('Unsupported, mismatched or oversized image: '+path);
- if(mime==='image/svg+xml')validateSvgBytes(bytes);if(mime==='audio/wav')validateWav(bytes);
+ if(!mime||!(bytes instanceof Uint8Array)||bytes.length<1||bytes.length>MEDIA_FILE_LIMIT||(mime.startsWith('image/')&&mime!=='image/svg+xml'&&sniffImage(bytes)!==mime))throw Error('Unsupported, mismatched or oversized image: '+path);
+ if(mime==='image/svg+xml')validateSvgBytes(bytes);if(mime==='audio/wav')validateWav(bytes);if(mime==='audio/mpeg')validateMp3(bytes);if(mime==='audio/ogg')validateOgg(bytes);
  let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return {mime,base64:btoa(binary),size:bytes.length};
 }
@@ -40,9 +41,9 @@ export function validateImages(entries){
 
 export function relativeImagePath(from,to){const a=from.split('/').slice(0,-1),b=to.split('/');while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift()}return '../'.repeat(a.length)+b.join('/')}
 export async function verifyDecodedImage(path,asset){const bytes=decodeImage(path,asset);
- if(asset.mime==='audio/wav'){
-  const info=validateWav(bytes),url=URL.createObjectURL(new Blob([bytes],{type:asset.mime})),audio=document.createElement('audio');let timer;
-  try{await new Promise((resolve,reject)=>{audio.preload='metadata';audio.onloadedmetadata=resolve;audio.onerror=()=>reject(Error('WAV metadata decode failed: '+path));timer=setTimeout(()=>reject(Error('WAV metadata timeout: '+path)),5000);audio.src=url;audio.load()});if(!Number.isFinite(audio.duration)||Math.abs(audio.duration-info.duration)>0.05)throw Error('WAV duration mismatch: '+path);return info}finally{clearTimeout(timer);audio.pause();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url)}
+ if(asset.mime.startsWith('audio/')){
+  const info=asset.mime==='audio/wav'?validateWav(bytes):asset.mime==='audio/mpeg'?validateMp3(bytes):validateOgg(bytes),url=URL.createObjectURL(new Blob([bytes],{type:asset.mime})),audio=document.createElement('audio');let timer;
+  try{await new Promise((resolve,reject)=>{audio.preload='metadata';audio.onloadedmetadata=resolve;audio.onerror=()=>reject(Error('Audio metadata decode failed: '+path));timer=setTimeout(()=>reject(Error('Audio metadata timeout: '+path)),5000);audio.src=url;audio.load()});if(!Number.isFinite(audio.duration)||audio.duration<=0||audio.duration>(asset.mime==='audio/wav'?20:COMPRESSED_DURATION_LIMIT)||Math.abs(audio.duration-info.duration)>(asset.mime==='audio/wav'?0.05:0.5))throw Error('Audio duration mismatch or limit: '+path);return {...info,duration:audio.duration}}finally{clearTimeout(timer);audio.pause();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url)}
  }
  if(asset.mime==='image/svg+xml'){
   const expected=validateSvgBytes(bytes),xml=new DOMParser().parseFromString(new TextDecoder('utf-8',{fatal:true}).decode(bytes),'image/svg+xml');
