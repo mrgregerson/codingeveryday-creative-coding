@@ -1,0 +1,42 @@
+name: WS-PRO-TEST-03B focused welcome diagnostics
+on:
+  push:
+    branches: [experiment/ws-pro-test03b-welcome-polish]
+    paths: ['experiments/ws-pro-02/welcome-layout-diagnostic.mjs', '.github/workflows/ws-pro-test03b-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm run build && node prepare-hosting.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Measure actual Welcome layout and trial variants
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node welcome-layout-diagnostic.mjs
+      - name: Run independent Welcome functional checks even if geometry fails
+        if: always()
+        run: |
+          npm run preview > server-flow.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          WELCOME_DIAGNOSTIC=1 node welcome-browser-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: welcome-layout-diagnostic-evidence
+          path: |
+            experiments/ws-pro-02/welcome-diagnostic-report.json
+            experiments/ws-pro-02/welcome-report.json
+            experiments/ws-pro-02/welcome-*.png
+            experiments/ws-pro-02/server*.log
