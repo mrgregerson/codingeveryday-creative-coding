@@ -96,3 +96,21 @@
  .welcome-columns .welcome-note{margin:4px 0}
  .welcome-footer{margin:5px 0 0}
 }
+
+/* Wide but short screens: three independent task columns remove the vertical
+   dependency between Start and Recent. Keep descriptions in the accessible
+   names and the Learn library, and preserve the narrow-screen scroll fallback. */
+.welcome-projects,.welcome-start,.welcome-recent-section,.welcome-learn{min-width:0}
+@media(min-width:1000px) and (max-height:760px){
+ .welcome-projects{display:contents}
+ .welcome-columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.65fr);gap:14px;align-items:start}
+ .welcome-links,#welcome-recent,#welcome-templates,.welcome-lessons{grid-template-columns:minmax(0,1fr)}
+ .welcome-links>button,#welcome-recent button,.welcome-link,#welcome-templates button{min-height:27px;padding:4px 5px}
+ .welcome-lessons button{position:relative;flex-direction:row;align-items:baseline;justify-content:space-between;gap:6px;min-height:29px;padding:4px 6px}
+ .welcome-lessons button strong{min-width:0;flex:1}
+ .welcome-lessons .welcome-level{flex:0 0 auto;font-size:12px;max-width:43%;text-align:right}
+ .welcome-setup{margin-top:7px}
+ .welcome-presets button{min-height:40px}
+ .welcome-inner h2{margin-top:7px}
+ .welcome-footer{margin-top:6px}
+}
