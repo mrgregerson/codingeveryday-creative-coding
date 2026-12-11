@@ -22,7 +22,6 @@ jobs:
       - name: Validate tree and runtime helpers
         run: |
           python3 zip-fixtures.py
-          ffmpeg -version | head -n 1
           node compressed-audio-fixtures.mjs
           node --test project-tree.test.mjs preview-runtime.test.mjs project-store.test.mjs recovery-store.test.mjs project-zip.test.mjs media-codec.test.mjs media-project.test.mjs image-references.test.mjs svg-image-profile.test.mjs wav-profile.test.mjs compressed-audio-profile.test.mjs
           python3 zip-fixtures.py --verify-export
