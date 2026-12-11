@@ -2,6 +2,7 @@ import './workbench.css';
 import {mediaMime,encodeImage,validateImages,verifyDecodedImage,verifyProjectImages,relativeImagePath,MEDIA_FILE_LIMIT} from './media-codec.js';
 import {exportZip,importZip,ZIP_LIMIT} from './project-zip.js';
 import {createPreview} from './preview-runtime.js';
+import {diagnoseProject} from './project-diagnostics.js';
 import {LOG_LIMIT,filterLogs,explainDiagnostic} from './debug-console.js';
 import {ProjectTree,languageFor} from './project-tree.js';
 import {FORMAT,VERSION,MAX_BACKUP,projectName,validateProject,fromSourceMap,importProject,contentSignature,projectStore} from './project-store.js';
@@ -37,7 +38,10 @@ function text(tag,value){const e=document.createElement(tag);e.textContent=value
 function projectLabel(){return name}
 function allSource(){return Object.fromEntries([...models].map(([k,m])=>[k,m.getValue()]))}
 function captureProject(){return {format:FORMAT,version:assets.size?3:VERSION,name,entries:tree.entries().map(n=>n.kind==='file'?(assets.has(n.path)?{...n,asset:assets.get(n.path)}:{...n,text:models.get(n.path).getValue()}):n),workspace:{tabs:[...tabs],active,selected,expanded:[...expanded],cursor:editor.getPosition()}}}
-function updateDirty(){dirty=contentSignature(captureProject())!==baseline;$('project-status').textContent=dirty?'Unsaved edits · '+name:projectId?'Saved locally · '+name:'Not saved · '+name;document.querySelector('.project-title').textContent=name;document.title=name+' — Web Studio Professional';$('breadcrumb').textContent=name+(active?' / '+active:'');scheduleDraft()}
+let projectChecks={issues:[],truncated:false,htmlFiles:0},diagnosticTimer=null,diagnosticLevel='all',diagnosticQuery='';
+function checkProject(){clearTimeout(diagnosticTimer);diagnosticTimer=null;projectChecks=diagnoseProject(allSource(),Object.fromEntries(assets));renderPanel()}
+function scheduleProjectCheck(){clearTimeout(diagnosticTimer);$('diagnostics-summary').textContent='Checking project…';diagnosticTimer=setTimeout(checkProject,350)}
+function updateDirty(){dirty=contentSignature(captureProject())!==baseline;$('project-status').textContent=dirty?'Unsaved edits · '+name:projectId?'Saved locally · '+name:'Not saved · '+name;document.querySelector('.project-title').textContent=name;document.title=name+' — Web Studio Professional';$('breadcrumb').textContent=name+(active?' / '+active:'');scheduleDraft();scheduleProjectCheck()}
 function updateCursor(){const p=editor.getPosition();$('cursor-status').textContent=p?'Ln '+p.lineNumber+', Col '+p.column:'Ln —, Col —';$('language-status').textContent=active?languageFor(active).toUpperCase():'No file'}
 function createModel(name,code){const uri=monaco.Uri.from({scheme:'file',path:'/workbench-'+epoch+'/'+name});const m=monaco.editor.createModel(code,languageFor(name),uri);models.set(name,m);m.onDidChangeContent(()=>{updateDirty();renderTabs();if(activity==='search')renderSearchResults()});return m}
 function initModels(){for(const [name,code] of Object.entries(sample))createModel(name,code)}
@@ -51,7 +55,22 @@ function renderSidebar(){const host=$('sidebar-content');$('sidebar-title').text
 function setActivity(name){if(activity===name&&sidebar){sidebar=false}else{activity=name;sidebar=true;renderSidebar()}applyLayout()}
 function setView(v){view=v;applyLayout()}
 function applyLayout(){wb.dataset.view=view;wb.classList.toggle('sidebar-hidden',!sidebar);wb.classList.toggle('bottom-hidden',!bottom);document.documentElement.dataset.theme=theme;monaco.editor.setTheme(theme==='dark'?'vs-dark':'vs');for(const b of document.querySelectorAll('[data-activity]'))b.setAttribute('aria-pressed',String(sidebar&&b.dataset.activity===activity));for(const b of document.querySelectorAll('.view-buttons button'))b.setAttribute('aria-pressed',String(b.dataset.command===view));requestAnimationFrame(()=>editor.layout());persistLayout()}
-function renderPanel(){const markers=monaco.editor.getModelMarkers({}).filter(m=>[...models.values()].some(x=>x.uri.toString()===m.resource.toString()));$('problem-count').textContent=markers.length;$('diagnostic-status').textContent='Problems: '+markers.length;for(const b of document.querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',String(b.dataset.panel===panel));const host=$('panel-content');host.replaceChildren();if(panel==='problems'){if(!markers.length)host.append(text('p','No diagnostics reported.'));for(const m of markers){const name=[...models].find(([,x])=>x.uri.toString()===m.resource.toString())?.[0];if(name){const b=button(name+':'+m.startLineNumber+':'+m.startColumn+' — '+m.message,()=>showFile(name,m.startLineNumber,m.startColumn),'problem-row');host.append(b)}}}else if(panel==='output'){for(const line of output.slice(-30))host.append(text('p',line))}else if(panel==='inspector'){renderInspector(host)}else{renderConsole(host)}$('console-tools').hidden=panel!=='console'}
+function renderPanel(){const markers=monaco.editor.getModelMarkers({}).filter(m=>[...models.values()].some(x=>x.uri.toString()===m.resource.toString()));const count=markers.length+projectChecks.issues.length;$('problem-count').textContent=count;$('diagnostic-status').textContent='Problems: '+count;for(const b of document.querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',String(b.dataset.panel===panel));const host=$('panel-content');host.replaceChildren();if(panel==='problems'){renderProblems(host,markers)}else if(panel==='output'){for(const line of output.slice(-30))host.append(text('p',line))}else if(panel==='inspector'){renderInspector(host)}else{renderConsole(host)}$('console-tools').hidden=panel!=='console';$('diagnostics-tools').hidden=panel!=='problems'}
+
+
+function renderProblems(host,markers){
+ const rows=projectChecks.issues.map(i=>({...i,origin:'Project check'}));
+ for(const m of markers){const path=[...models].find(([,x])=>x.uri.toString()===m.resource.toString())?.[0];if(path)rows.push({path,line:m.startLineNumber,column:m.startColumn,level:m.severity===monaco.MarkerSeverity.Error?'error':m.severity===monaco.MarkerSeverity.Warning?'warning':'info',message:m.message,origin:'Editor'})}
+ const q=diagnosticQuery.trim().toLowerCase(),visible=rows.filter(r=>(diagnosticLevel==='all'||r.level===diagnosticLevel)&&(!q||[r.path,r.message,r.origin,r.code||''].some(v=>v.toLowerCase().includes(q))));
+ $('diagnostics-summary').textContent=diagnosticTimer?'Checking project…':projectChecks.htmlFiles+' HTML page(s) · '+visible.length+' / '+rows.length+' messages'+(projectChecks.truncated?' · check limit reached':'');
+ if(!visible.length)host.append(text('p',rows.length?'No diagnostics match these filters.':'No diagnostics reported by the supported checks.'));
+ for(const row of visible){const group=document.createElement('div');group.className='diagnostic-entry diagnostic-'+row.level;group.append(text('small',row.level.toUpperCase()+' · '+row.origin));const label=(row.path?row.path+':'+row.line+':'+row.column+' — ':'Project — ')+row.message;
+ if(row.path&&models.has(row.path)){const b=button(label,()=>{if(diagnosticTimer&&row.origin==='Project check'){checkProject();return}const m=models.get(row.path);if(!m||row.line>m.getLineCount())return;showFile(row.path,row.line,Math.min(row.column,m.getLineMaxColumn(row.line)))},'problem-row');group.append(b)}else group.append(text('p',label));host.append(group)}
+ host.append(text('small','Static checks do not execute code or verify external websites. JavaScript-generated links and IDs may differ from source.'));
+}
+$('diagnostics-level').onchange=e=>{diagnosticLevel=e.target.value;renderPanel()};
+$('diagnostics-query').oninput=e=>{diagnosticQuery=e.target.value;renderPanel()};
+$('diagnostics-refresh').onclick=checkProject;
 
 function syncInspector(){const b=$('inspect-toggle');b.disabled=!inspectReady;b.setAttribute('aria-pressed',String(inspectEnabled));b.textContent=inspectEnabled?'Exit inspect':'Inspect element'}
 function toggleInspector(force=!inspectEnabled){
