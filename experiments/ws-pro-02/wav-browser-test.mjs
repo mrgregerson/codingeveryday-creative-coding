@@ -1,0 +1,35 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {writeFile} from 'node:fs/promises';
+import {wav} from './wav-fixture.mjs';
+const browser=await chromium.launch({headless:true}),context=await browser.newContext({viewport:{width:1366,height:768}}),page=await context.newPage(),base='http://127.0.0.1:4173';
+const report={checks:[],errors:[],unexpected:[]};page.on('pageerror',e=>report.errors.push(String(e)));await context.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===base||['blob:','data:'].includes(u.protocol))return r.continue();report.unexpected.push(u.href);return r.abort()});
+const menu=async cmd=>{await page.locator('.menubar summary').filter({hasText:/^File$/}).click();await page.locator('.menubar details[open] [data-command="'+cmd+'"]').click()};
+const frame=()=>page.frameLocator('#preview-host iframe'),run=()=>page.locator('#preview-pane [data-command=run]').click(),status=page.locator('#project-message');
+const source={'index.html':'<h1>Audio home</h1><audio id="player" src="assets/tone.wav" controls autoplay></audio><button id="play">Play</button><a href="pages/about.html">About</a><script>document.querySelector("#play").onclick=()=>document.querySelector("#player").play()</script>','pages/about.html':'<h1>Audio exhibit</h1><audio id="nested" controls><source src="../assets/tone.wav" type="audio/wav"></audio><button id="play">Play nested</button><button id="js">Play JS</button><script>document.querySelector("#play").onclick=()=>document.querySelector("#nested").play();document.querySelector("#js").onclick=()=>{const a=new Audio("../assets/tone.wav");a.id="dynamic";a.controls=true;document.body.append(a);a.play()}</script>'};
+async function check(name,fn){try{await fn();report.checks.push({name,pass:true})}catch(e){report.checks.push({name,pass:false,error:String(e)});throw e}}
+async function download(cmd){const [d]=await Promise.all([page.waitForEvent('download'),menu(cmd)]);const parts=[];for await(const b of await d.createReadStream())parts.push(b);return Buffer.concat(parts)}
+const backup=async()=>JSON.parse((await download('backup')).toString());
+const assertBytes=p=>{const a=p.entries.find(n=>n.path==='assets/tone.wav').asset;assert.equal(a.mime,'audio/wav');assert.deepEqual(Buffer.from(a.base64,'base64'),Buffer.from(wav))};
+async function upload(name,bytes){await page.locator('#audio-file').setInputFiles({name,mimeType:'audio/wav',buffer:Buffer.from(bytes)})}
+async function waitAudio(selector){return frame().locator(selector).evaluate(async e=>{for(let i=0;i<100;i++){if(e.currentTime>0.05)return e.currentTime;await new Promise(r=>setTimeout(r,30))}throw Error('Playback did not advance')})}
+try{
+ await page.goto(base+'/');await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');await page.locator('#import-file').setInputFiles({name:'audio-source.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(source))});await status.getByText(/Imported as unsaved copy/).waitFor();
+ await check('Import PCM WAV with manual inspector playback and metadata',async()=>{
+  await page.getByRole('button',{name:'Project root',exact:true}).click();await page.locator('.file-tools').getByRole('button',{name:'New folder',exact:true}).click();await page.locator('#file-path').fill('assets');await page.locator('#file-dialog button[type=submit]').click();await page.locator('#file-dialog').waitFor({state:'hidden'});
+  await upload('tone.wav',wav);await page.waitForFunction(()=>document.querySelector('#asset-dialog').open||document.querySelector('#audio-file').value==='');assert.equal(await page.locator('#asset-dialog').isVisible(),true,await status.innerText());await page.locator('#asset-info').getByText(/1.00 s.*8000 Hz/).waitFor();assert.equal(await page.locator('#asset-path').inputValue(),'assets/tone.wav');assert.equal(await page.locator('#asset-audio').isVisible(),true);assert.equal(await page.locator('#asset-image').isVisible(),false);await page.locator('#asset-audio').evaluate(async a=>{await a.play();await new Promise(r=>setTimeout(r,150));if(a.currentTime<=0)throw Error('Inspector playback did not advance');a.pause()});await page.screenshot({path:'wav-inspector.png'});await page.locator('#asset-close').click();assert.equal(await page.locator('#asset-audio').evaluate(a=>a.paused&&!a.hasAttribute('src')),true);
+ });
+ await check('Malformed WAV rejected and existing bytes intact',async()=>{await upload('bad.wav',wav.slice(0,30));await status.getByText(/Unsupported WAV audio/).waitFor();assertBytes(await backup());});
+ await check('Local audio controls, nested source and JavaScript Audio playback advance actual time',async()=>{
+  await run();await frame().getByRole('heading',{name:'Audio home'}).waitFor();assert.equal(await frame().locator('#player').getAttribute('autoplay'),null);await frame().getByRole('button',{name:'Play',exact:true}).click();await waitAudio('#player');await frame().locator('#player').evaluate(a=>a.pause());assert.equal(await frame().locator('#player').evaluate(a=>a.paused),true);
+  await frame().getByRole('link',{name:'About'}).click();await frame().getByRole('button',{name:'Play nested'}).click();await waitAudio('#nested');await frame().getByRole('button',{name:'Play JS'}).click();await waitAudio('#dynamic');assert.deepEqual(report.unexpected,[]);await page.screenshot({path:'wav-preview.png'});
+ });
+ let zip;
+ await check('Original audio and source preserved in JSON and ZIP',async()=>{const json=await backup();assertBytes(json);zip=await download('zipExport');await writeFile('wav-browser-export.zip',zip);assert.equal(json.entries.find(n=>n.path==='pages/about.html').text,source['pages/about.html'])});
+ await check('Saved project reopen and ZIP reimport preserve audio',async()=>{
+  await menu('save');await page.locator('#project-name').fill('Audio club');await page.locator('#project-dialog button[type=submit]').click();await page.locator('#project-dialog').waitFor({state:'hidden'});await page.waitForFunction(()=>document.querySelector('#project-status').textContent.startsWith('Saved locally'));await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');await menu('openproject');await page.getByRole('button',{name:'Open Audio club',exact:true}).click();await page.locator('#saved-dialog').waitFor({state:'hidden'});assertBytes(await backup());
+  await page.locator('#zip-file').setInputFiles({name:'audio-copy.zip',mimeType:'application/zip',buffer:zip});await status.getByText(/ZIP imported as unsaved copy/).waitFor();assertBytes(await backup());assert.equal(await page.locator('#preview-host iframe').count(),0);await run();await frame().getByRole('button',{name:'Play',exact:true}).click();await waitAudio('#player');
+ });
+ assert.deepEqual(report.errors,[]);assert.deepEqual(report.unexpected,[]);
+}catch(e){report.failure=String(e);process.exitCode=1;await page.screenshot({path:'wav-failure.png'}).catch(()=>{})}
+finally{await context.close();await browser.close();await writeFile('wav-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report))}
