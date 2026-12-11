@@ -16,5 +16,5 @@ await writeFile('dist/_headers',[
  '/*','  X-Robots-Tag: noindex, nofollow, noarchive','  X-Content-Type-Options: nosniff','  Referrer-Policy: no-referrer','  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',''
 ].join('\n'));
 await writeFile('dist/robots.txt','User-agent: *\nDisallow: /\n');
-await writeFile('dist/release.json',JSON.stringify({version:'WS-PRO-04A1',verifiedSource:'397e5cf293cacb6b2437ce669c8a74961b893dd6',hostingCommit:process.env.CF_PAGES_COMMIT_SHA||process.env.GITHUB_SHA||null,developmentOnly:true},null,2)+'\n');
+await writeFile('dist/release.json',JSON.stringify({version:'WS-PRO-04A1',verifiedBaseline:'397e5cf293cacb6b2437ce669c8a74961b893dd6',hostingCommit:process.env.CF_PAGES_COMMIT_SHA||process.env.GITHUB_SHA||null,developmentOnly:true},null,2)+'\n');
 console.log('Professional workbench hosting output prepared in dist; index.html opens full workbench.');
