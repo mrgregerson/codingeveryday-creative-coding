@@ -20,7 +20,7 @@ try{
   await preset('mobile',390,'rgb(255, 0, 0)');await frame().getByRole('button',{name:'1',exact:true}).waitFor();
   await preset('tablet',768,'rgb(0, 128, 0)');await frame().getByRole('button',{name:'1',exact:true}).waitFor();
   await preset('desktop',1280,'rgb(0, 0, 255)');await frame().getByRole('button',{name:'1',exact:true}).waitFor();
-  assert.equal(await page.locator('#preview-host').evaluate(e=>e.scrollWidth>e.clientWidth),true);
+  assert.equal(await page.locator('#preview-host').evaluate(e=>e.scrollWidth>e.clientWidth),false);await page.locator('#preview-zoom').selectOption('actual');await width(1280);assert.equal(await page.locator('#preview-host').evaluate(e=>e.scrollWidth>e.clientWidth),true);await page.locator('#preview-zoom').selectOption('fit');await width(1280);
  });
  await check('Custom width, input bounds and dimension label',async()=>{
   await page.locator('#preview-device').selectOption('custom');const input=page.locator('#preview-width');await input.fill('520');await input.press('Tab');await width(520);assert.match(await page.locator('#preview-dimensions').innerText(),/^520 × /);
