@@ -161,3 +161,39 @@ jobs:
             experiments/ws-pro-02/*.png
             experiments/ws-pro-02/server.log
           if-no-files-found: warn
+
+  focused-keyboard-classroom:
+    # Independent of the long legacy regression sequence; uses the same built candidate.
+    if: github.ref == 'refs/heads/experiment/ws-pro-05a-classroom-readiness'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reproduce hosted candidate
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          node prepare-hosting.mjs
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Independently verify headings, keyboard focus and storage
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node classroom-readiness-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ws-pro-05a-focused-keyboard-evidence
+          path: |
+            experiments/ws-pro-02/classroom-readiness-report.json
+            experiments/ws-pro-02/05a-*.png
+            experiments/ws-pro-02/server.log
+          if-no-files-found: warn
