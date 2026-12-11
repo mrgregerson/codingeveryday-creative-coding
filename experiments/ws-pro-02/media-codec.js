@@ -37,5 +37,12 @@ export function validateImages(entries){
 }
 
 export function relativeImagePath(from,to){const a=from.split('/').slice(0,-1),b=to.split('/');while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift()}return '../'.repeat(a.length)+b.join('/')}
-export async function verifyDecodedImage(path,asset){const bytes=decodeImage(path,asset),bitmap=await createImageBitmap(new Blob([bytes],{type:asset.mime}));try{if(bitmap.width<1||bitmap.height<1||bitmap.width>4096||bitmap.height>4096||bitmap.width*bitmap.height>12_000_000)throw Error('Image dimensions exceed 4096 px or 12 million pixels: '+path);return {width:bitmap.width,height:bitmap.height}}finally{bitmap.close()}}
+export async function verifyDecodedImage(path,asset){const bytes=decodeImage(path,asset);
+ if(asset.mime==='image/svg+xml'){
+  const expected=validateSvgBytes(bytes),xml=new DOMParser().parseFromString(new TextDecoder('utf-8',{fatal:true}).decode(bytes),'image/svg+xml');
+  if(xml.querySelector('parsererror')||xml.documentElement.namespaceURI!=='http://www.w3.org/2000/svg'||xml.documentElement.localName!=='svg')throw Error('SVG XML parsing failed: '+path);
+  const img=new Image();img.src='data:'+asset.mime+';base64,'+asset.base64;
+  let timer;try{await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('SVG decode timed out')),5000)})]);if(img.naturalWidth!==Math.round(expected.width)||img.naturalHeight!==Math.round(expected.height))throw Error('SVG intrinsic dimensions do not match: '+path);return {width:img.naturalWidth,height:img.naturalHeight}}finally{clearTimeout(timer);img.removeAttribute('src')}
+ }
+ const bitmap=await createImageBitmap(new Blob([bytes],{type:asset.mime}));try{if(bitmap.width<1||bitmap.height<1||bitmap.width>4096||bitmap.height>4096||bitmap.width*bitmap.height>12_000_000)throw Error('Image dimensions exceed 4096 px or 12 million pixels: '+path);return {width:bitmap.width,height:bitmap.height}}finally{bitmap.close()}}
 export async function verifyProjectImages(project){for(const n of project.entries){if(n.asset)await verifyDecodedImage(n.path,n.asset)}return project}
