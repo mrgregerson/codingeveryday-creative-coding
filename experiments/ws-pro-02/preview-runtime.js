@@ -11,13 +11,24 @@ export function snapshot(files){
  }
  return out;
 }
-export function resolveRoot(path,files){
- // Only explicit project-relative root-document references; no URL scheme, query or fragments.
- if(typeof path!=='string'||!path||/[:\\?#%]/.test(path)||path.startsWith('/'))return null;
- const parts=[];for(const p of path.split('/')){if(p==='.'||p==='')continue;if(p==='..'){if(!parts.length)return null;parts.pop()}else parts.push(p)}
+// Resolve local references against the containing HTML file, not the project root.
+export function resolveLocal(path,files,from='index.html'){
+ if(typeof path!=='string'||!path||/[:\\?#%\u0000-\u001f\u007f]/.test(path)||path.startsWith('//'))return null;
+ const parts=path.startsWith('/')?[]:from.split('/').slice(0,-1);
+ for(const p of path.split('/')){if(p==='.'||p==='')continue;if(p==='..'){if(!parts.length)return null;parts.pop()}else parts.push(p)}
  const name=parts.join('/');return Object.hasOwn(files,name)?name:null;
 }
-function boot(files,token,resolve){
+export function resolveRoot(path,files){if(path?.startsWith('/'))return null;return resolveLocal(path,files)}
+export function resolvePage(href,files,from='index.html'){
+ if(typeof href!=='string'||href.length>1500||/[:\\?\u0000-\u001f\u007f]/.test(href.split('#')[0])||href.startsWith('//'))return null;
+ const i=href.indexOf('#'),raw=i<0?href:href.slice(0,i);
+ const name=raw?resolveLocal(raw.endsWith('/')?raw+'index.html':raw,files,from):from;
+ if(!name||!Object.hasOwn(files,name)||!/\.html?$/i.test(name))return null;
+ let fragment='';try{fragment=i<0?'':decodeURIComponent(href.slice(i+1))}catch{return null}
+ if(fragment.length>240||/[\u0000-\u001f\u007f]/.test(fragment))return null;
+ return {path:name,fragment};
+}
+function boot(files,token,resolve,page,fragment){
  const nativeSend=parent.postMessage.bind(parent);let count=0;
  function send(kind,message){if(count++>=100)return;try{nativeSend({wspro:token,kind,message:String(message).slice(0,1500)},'*')}catch{}}
  function printable(x){try{return typeof x==='string'?x:JSON.stringify(x)??String(x)}catch{return String(x)}}
@@ -26,10 +37,10 @@ function boot(files,token,resolve){
  window.addEventListener('unhandledrejection',e=>send('error',printable(e.reason)));
  window.addEventListener('securitypolicyviolation',e=>send('network','Blocked '+e.violatedDirective+' ('+e.blockedURI+')'));
  // Restrict ordinary link/form interaction. JavaScript navigation is not fully constrained by CSP.
- document.addEventListener('click',e=>{const a=e.target instanceof Element?e.target.closest('a[href],area[href]'):null;if(a&&!a.getAttribute('href').startsWith('#')){e.preventDefault();send('warn','Page navigation is not supported in this preview.')}},true);
+ document.addEventListener('click',e=>{const a=e.target instanceof Element?e.target.closest('a[href],area[href]'):null;if(a&&!e.defaultPrevented){e.preventDefault();send('navigate',a.getAttribute('href'))}});
  document.addEventListener('submit',e=>{e.preventDefault();send('warn','Form submission is disabled in preview.')},true);
  try{
-  const parsed=new DOMParser().parseFromString(files['index.html'],'text/html');
+  const parsed=new DOMParser().parseFromString(files[page],'text/html');
   document.title=parsed.title||'Website preview';
   if(parsed.documentElement.lang)document.documentElement.lang=parsed.documentElement.lang;
   const scripts=[];
@@ -37,13 +48,13 @@ function boot(files,token,resolve){
    const type=(node.getAttribute('type')||'').trim().toLowerCase();
    if(type&& !['text/javascript','application/javascript'].includes(type)){send('warn','Unsupported script type: '+type);node.remove();continue}
    const src=node.getAttribute('src');
-   if(src!==null){const name=resolve(src,files);if(name&&/\.(js)$/i.test(name))scripts.push({name,code:files[name]});else send('warn','Missing or unsupported script: '+src)}
+   if(src!==null){const name=resolve(src,files,page);if(name&&/\.(js)$/i.test(name))scripts.push({name,code:files[name]});else send('warn','Missing or unsupported script: '+src)}
    else scripts.push({name:'inline script',code:node.textContent});
    node.remove();
   }
   for(const node of parsed.querySelectorAll('link')){
    const href=node.getAttribute('href')||'',rel=(node.getAttribute('rel')||'').toLowerCase();
-   if(rel==='stylesheet'){const name=resolve(href,files);if(name&&/\.css$/i.test(name)){const style=parsed.createElement('style');style.textContent=files[name];if(node.media)style.media=node.media;node.replaceWith(style);continue}send('warn','Missing or unsupported stylesheet: '+href)}
+   if(rel==='stylesheet'){const name=resolve(href,files,page);if(name&&/\.css$/i.test(name)){const style=parsed.createElement('style');style.textContent=files[name];if(node.media)style.media=node.media;node.replaceWith(style);continue}send('warn','Missing or unsupported stylesheet: '+href)}
    node.remove();
   }
   for(const node of parsed.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal'))node.remove();
@@ -53,18 +64,34 @@ function boot(files,token,resolve){
   document.body.replaceChildren(...Array.from(parsed.body.childNodes).map(n=>document.importNode(n,true)));
   // All supported scripts run after the body has been installed. Async/defer/module parity is out of scope.
   for(const {name,code} of scripts){const script=document.createElement('script');script.textContent=code+'\n//# sourceURL=wspro-'+name.replace(/[^a-zA-Z0-9_.\/-]/g,'_');document.body.append(script)}
+  if(fragment)document.getElementById(fragment)?.scrollIntoView();
   send('ready','Preview initialized.');
  }catch(e){send('error',String(e))}
 }
-export function makePreview(files,token){
- return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveRoot.toString()+');<\/script></body></html>';
+export function makePreview(files,token,page='index.html',fragment=''){
+ return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveLocal.toString()+','+encode(page)+','+encode(fragment)+');<\/script></body></html>';
 }
-export function createPreview(host,onMessage){
- let frame=null,token='',timer=null,loads=0,received=0;
- function stop(){clearTimeout(timer);timer=null;if(frame)frame.remove();frame=null;token='';host.replaceChildren()}
- function receive(e){const d=e.data;if(!frame||e.source!==frame.contentWindow||e.origin!=='null'||!d||d.wspro!==token||!['ready','log','info','warn','error','network'].includes(d.kind)||typeof d.message!=='string')return;
-  if(received++>=120)return;if(d.kind==='ready'){clearTimeout(timer);timer=null}onMessage(d.kind,d.message.slice(0,1500));
+export function createPreview(host,onMessage,onLocation=()=>{}){
+ let frame=null,token='',timer=null,received=0,data=null,history=[],position=-1;
+ function removeFrame(){clearTimeout(timer);timer=null;const old=frame;frame=null;token='';if(old)old.remove();host.replaceChildren()}
+ function notify(){onLocation({route:history[position]||null,canBack:position>0,canForward:position>=0&&position<history.length-1})}
+ function stop(){removeFrame();data=null;history=[];position=-1;notify()}
+ function show(){
+  const route=history[position];removeFrame();token=crypto.randomUUID();received=0;let loads=0;
+  const current=document.createElement('iframe');frame=current;current.title='Website output';current.setAttribute('sandbox','allow-scripts');current.setAttribute('referrerpolicy','no-referrer');current.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'");
+  current.addEventListener('load',()=>{if(frame===current&&++loads>1){stop();onMessage('error','Preview navigated away; stopped.')}});
+  current.srcdoc=makePreview(data,token,route.path,route.fragment);host.append(current);notify();timer=setTimeout(()=>{if(frame===current)onMessage('warn','No ready signal. Stop or reload the preview if needed.')},8000);
+ }
+ function navigate(route){history=history.slice(0,position+1);history.push(route);if(history.length>100)history.shift();position=history.length-1;show()}
+ function receive(e){
+  const d=e.data;if(!frame||e.source!==frame.contentWindow||e.origin!=='null'||!d||d.wspro!==token||!['ready','log','info','warn','error','network','navigate'].includes(d.kind)||typeof d.message!=='string')return;
+  if(received++>=120)return;
+  if(d.kind==='navigate'){const route=resolvePage(d.message,data,history[position].path);if(!route){onMessage('warn','Missing or unsupported local page: '+d.message.slice(0,250));return}navigate(route);return}
+  if(d.kind==='ready'){clearTimeout(timer);timer=null}onMessage(d.kind,d.message.slice(0,1500));
  }
  window.addEventListener('message',receive);
- return {run(files){const data=snapshot(files);stop();token=crypto.randomUUID();loads=0;received=0;frame=document.createElement('iframe');frame.title='Website output';frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('referrerpolicy','no-referrer');frame.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'");frame.addEventListener('load',()=>{if(++loads>1){stop();onMessage('error','Preview navigated away; stopped.')}});frame.srcdoc=makePreview(data,token);host.append(frame);timer=setTimeout(()=>onMessage('warn','No ready signal. Stop or reload the preview if needed.'),8000)},stop,dispose(){stop();window.removeEventListener('message',receive)}};
+ return {run(files,page='index.html'){
+  const next=snapshot(files);if(!Object.hasOwn(next,page)||!/\.html?$/i.test(page))throw Error('Choose an existing HTML page to preview.');
+  data=next;history=[{path:page,fragment:''}];position=0;show();
+ },home(){if(data)navigate({path:'index.html',fragment:''})},back(){if(position>0){position--;show()}},forward(){if(position<history.length-1){position++;show()}},stop,dispose(){stop();window.removeEventListener('message',receive)}};
 }
