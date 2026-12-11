@@ -2,7 +2,7 @@ name: WS-PRO-TEST-03C2 persistent learning progress
 on:
   push:
     branches: [experiment/ws-pro-test03c-learning-progress]
-    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-test03c-learning-progress.yml']
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-test03c2-learning-progress.yml']
   workflow_dispatch:
 permissions:
   contents: read
