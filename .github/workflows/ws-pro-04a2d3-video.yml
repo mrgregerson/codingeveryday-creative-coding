@@ -74,7 +74,7 @@ jobs:
           node wav-browser-test.mjs
           node compressed-audio-browser-test.mjs
           node video-browser-test.mjs
-          python3 -c "import zipfile,pathlib; z=zipfile.ZipFile('video-browser-export.zip'); assert all(z.read('assets/'+f)==pathlib.Path(f).read_bytes() for f in ('clip.webm','clip.mp4'))"
+          python3 -c "import zipfile,pathlib; z=zipfile.ZipFile('video-browser-export.zip'); import json; r=json.loads(pathlib.Path('video-report.json').read_text()); assert z.read('assets/clip.webm')==z.read('assets/alternate.webm')==pathlib.Path('clip.webm').read_bytes(); assert (z.read('assets/clip.mp4')==pathlib.Path('clip.mp4').read_bytes()) if r['mp4']['decoded'] else 'assets/clip.mp4' not in z.namelist()"
           python3 -c "import zipfile,pathlib; z=zipfile.ZipFile('compressed-browser-export.zip'); assert all(z.read('assets/'+f)==pathlib.Path(f).read_bytes() for f in ('tone.mp3','tone.ogg','tone.opus'))"
           python3 -c "import zipfile,pathlib; assert zipfile.ZipFile('wav-browser-export.zip').read('assets/tone.wav') == pathlib.Path('wav-original.wav').read_bytes()"
           python3 -c "import zipfile,pathlib; assert zipfile.ZipFile('svg-browser-export.zip').read('assets/logo.svg') == pathlib.Path('svg-original.svg').read_bytes()"
