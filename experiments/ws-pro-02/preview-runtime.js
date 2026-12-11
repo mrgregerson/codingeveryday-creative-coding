@@ -1,6 +1,7 @@
 // A disposable, opaque-origin preview. Not a hardened runtime or a full virtual web server.
 import {validateImages} from './media-codec.js';
 import {rewriteCssImages,rewriteSrcset} from './image-references.js';
+import {normalizeLocation} from './debug-console.js';
 export const PREVIEW_CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; worker-src 'none'";
 const encode=v=>JSON.stringify(v).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 export function snapshot(files){
@@ -32,7 +33,14 @@ export function resolvePage(href,files,from='index.html'){
 }
 function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
  const nativeSend=parent.postMessage.bind(parent);let count=0;
- function send(kind,message){if(count++>=100)return;try{nativeSend({wspro:token,kind,message:String(message).slice(0,1500)},'*')}catch{}}
+ const sourcePaths=new Map();
+ function findLocation(stack,filename,line,column){
+  const match=typeof filename==='string'&&filename.match(/(?:^|\/)wspro-script-(\d+)\.js$/);
+  if(match&&sourcePaths.has(match[1]))return {path:sourcePaths.get(match[1]),line,column};
+  const m=String(stack||'').slice(0,8000).match(/wspro-script-(\d+)\.js:(\d+):(\d+)/);
+  return m&&sourcePaths.has(m[1])?{path:sourcePaths.get(m[1]),line:Number(m[2]),column:Number(m[3])}:null;
+ }
+ function send(kind,message,location=null){if(count++>=100)return;try{nativeSend({wspro:token,kind,message:String(message).slice(0,1500),location},'*')}catch{}}
  const objectUrls=new Map();
  function mediaUrl(raw,from=page,kind='image'){
   if(typeof raw!=='string')return null;
@@ -73,9 +81,9 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
   LocalAudio.prototype=NativeAudio.prototype;Object.setPrototypeOf(LocalAudio,NativeAudio);window.Audio=LocalAudio;
  }
  function printable(x){try{return typeof x==='string'?x:JSON.stringify(x)??String(x)}catch{return String(x)}}
- for(const method of ['log','info','warn','error']){const original=console[method].bind(console);console[method]=(...args)=>{original(...args);send(method,args.map(printable).join(' '))}}
- window.addEventListener('error',e=>send('error',e.message||'Runtime error'));
- window.addEventListener('unhandledrejection',e=>send('error',printable(e.reason)));
+ for(const method of ['log','info','warn','error']){const original=console[method].bind(console);console[method]=(...args)=>{original(...args);send(method,args.map(printable).join(' '),findLocation(new Error().stack))}}
+ window.addEventListener('error',e=>send('error',e.message||'Runtime error',findLocation(e.error?.stack,e.filename,e.lineno,e.colno)));
+ window.addEventListener('unhandledrejection',e=>send('error','Unhandled rejection: '+(e.reason instanceof Error?e.reason.message:printable(e.reason)),findLocation(e.reason?.stack)));
  window.addEventListener('securitypolicyviolation',e=>send('network','Blocked '+e.violatedDirective+' ('+e.blockedURI+')'));
  // Restrict ordinary link/form interaction. JavaScript navigation is not fully constrained by CSP.
  document.addEventListener('click',e=>{const a=e.target instanceof Element?e.target.closest('a[href],area[href]'):null;if(a&&!e.defaultPrevented){e.preventDefault();send('navigate',a.getAttribute('href'))}});
@@ -89,7 +97,7 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
    const type=(node.getAttribute('type')||'').trim().toLowerCase();
    if(type&& !['text/javascript','application/javascript'].includes(type)){send('warn','Unsupported script type: '+type);node.remove();continue}
    const src=node.getAttribute('src');
-   if(src!==null){const name=resolve(src,files,page);if(name&&/\.(js)$/i.test(name))scripts.push({name,code:files[name]});else send('warn','Missing or unsupported script: '+src)}
+   if(src!==null){const name=resolve(src,files,page);if(name&&/\.(js)$/i.test(name))scripts.push({name,code:files[name],path:name});else send('warn','Missing or unsupported script: '+src)}
    else scripts.push({name:'inline script',code:node.textContent});
    node.remove();
   }
@@ -122,7 +130,7 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
   document.body.replaceChildren(...Array.from(parsed.body.childNodes).map(n=>document.importNode(n,true)));
   installImageAssignments();installAudioAssignments();
   // All supported scripts run after the body has been installed. Async/defer/module parity is out of scope.
-  for(const {name,code} of scripts){const script=document.createElement('script');script.textContent=code+'\n//# sourceURL=wspro-'+name.replace(/[^a-zA-Z0-9_.\/-]/g,'_');document.body.append(script)}
+  for(const [index,{code,path}] of scripts.entries()){const script=document.createElement('script');if(path)sourcePaths.set(String(index),path);script.textContent=code+'\n//# sourceURL=wspro-script-'+index+'.js';document.body.append(script)}
   if(fragment)document.getElementById(fragment)?.scrollIntoView();
   send('ready','Preview initialized.');
  }catch(e){send('error',String(e))}
@@ -146,7 +154,7 @@ export function createPreview(host,onMessage,onLocation=()=>{}){
   const d=e.data;if(!frame||e.source!==frame.contentWindow||e.origin!=='null'||!d||d.wspro!==token||!['ready','log','info','warn','error','network','navigate'].includes(d.kind)||typeof d.message!=='string')return;
   if(received++>=120)return;
   if(d.kind==='navigate'){const route=resolvePage(d.message,data,history[position].path);if(!route){onMessage('warn','Missing or unsupported local page: '+d.message.slice(0,250));return}navigate(route);return}
-  if(d.kind==='ready'){clearTimeout(timer);timer=null}onMessage(d.kind,d.message.slice(0,1500));
+  if(d.kind==='ready'){clearTimeout(timer);timer=null}onMessage(d.kind,d.message.slice(0,1500),normalizeLocation(d.location,data),history[position]?.path||null);
  }
  window.addEventListener('message',receive);
  return {run(files,page='index.html',assets={}){
