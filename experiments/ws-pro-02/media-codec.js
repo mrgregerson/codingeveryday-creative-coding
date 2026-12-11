@@ -1,0 +1,35 @@
+// Raster asset codec for the next storage/ZIP integration pass.
+// Signature checks are not full image decoding or a security certification.
+import {validatePath} from './project-tree.js';
+export const MEDIA_FILE_LIMIT=1_000_000,MEDIA_PROJECT_LIMIT=3_000_000;
+const types=Object.freeze({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'});
+export function imageMime(path){
+ validatePath(path);return types[path.split('.').at(-1).toLowerCase()]||null;
+}
+const starts=(bytes,values,offset=0)=>values.every((v,i)=>bytes[offset+i]===v);
+export function sniffImage(bytes){
+ if(!(bytes instanceof Uint8Array))return null;
+ if(bytes.length>=24&&starts(bytes,[137,80,78,71,13,10,26,10])&&starts(bytes,[73,72,68,82],12))return 'image/png';
+ if(bytes.length>=4&&starts(bytes,[255,216,255]))return 'image/jpeg';
+ if(bytes.length>=13&&(starts(bytes,[71,73,70,56,55,97])||starts(bytes,[71,73,70,56,57,97])))return 'image/gif';
+ if(bytes.length>=16&&starts(bytes,[82,73,70,70])&&starts(bytes,[87,69,66,80],8))return 'image/webp';
+ return null;
+}
+export function encodeImage(path,bytes){
+ const mime=imageMime(path);
+ if(!mime||!(bytes instanceof Uint8Array)||bytes.length<1||bytes.length>MEDIA_FILE_LIMIT||sniffImage(bytes)!==mime)throw Error('Unsupported, mismatched or oversized raster image: '+path);
+ let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return {mime,base64:btoa(binary),size:bytes.length};
+}
+export function decodeImage(path,asset){
+ if(!asset||typeof asset.base64!=='string'||asset.base64.length>4*Math.ceil(MEDIA_FILE_LIMIT/3)||!Number.isInteger(asset.size)||asset.size<1||asset.size>MEDIA_FILE_LIMIT)throw Error('Invalid image record: '+path);
+ if(!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(asset.base64))throw Error('Invalid image encoding: '+path);
+ const bytes=Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0)),canonical=encodeImage(path,bytes);
+ if(canonical.base64!==asset.base64||canonical.size!==asset.size||canonical.mime!==asset.mime)throw Error('Invalid image metadata: '+path);
+ return bytes;
+}
+export function validateImages(entries){
+ let total=0;const seen=new Set();
+ for(const {path,asset} of entries){const key=path.toLowerCase();if(seen.has(key))throw Error('Duplicate media path: '+path);seen.add(key);const bytes=decodeImage(path,asset);total+=bytes.length;if(total>MEDIA_PROJECT_LIMIT)throw Error('Project image limit exceeded.')}
+ return total;
+}
