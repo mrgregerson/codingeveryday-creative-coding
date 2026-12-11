@@ -4,7 +4,7 @@ import {validatePath} from './project-tree.js';
 export const MEDIA_FILE_LIMIT=1_000_000,MEDIA_PROJECT_LIMIT=3_000_000;
 const types=Object.freeze({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'});
 export function imageMime(path){
- validatePath(path);return types[path.split('.').at(-1).toLowerCase()]||null;
+ validatePath(path);const ext=path.split('.').at(-1).toLowerCase();return Object.hasOwn(types,ext)?types[ext]:null;
 }
 const starts=(bytes,values,offset=0)=>values.every((v,i)=>bytes[offset+i]===v);
 export function sniffImage(bytes){
@@ -33,3 +33,7 @@ export function validateImages(entries){
  for(const {path,asset} of entries){const key=path.toLowerCase();if(seen.has(key))throw Error('Duplicate media path: '+path);seen.add(key);const bytes=decodeImage(path,asset);total+=bytes.length;if(total>MEDIA_PROJECT_LIMIT)throw Error('Project image limit exceeded.')}
  return total;
 }
+
+export function relativeImagePath(from,to){const a=from.split('/').slice(0,-1),b=to.split('/');while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift()}return '../'.repeat(a.length)+b.join('/')}
+export async function verifyDecodedImage(path,asset){const bytes=decodeImage(path,asset),bitmap=await createImageBitmap(new Blob([bytes],{type:asset.mime}));try{if(bitmap.width<1||bitmap.height<1||bitmap.width>4096||bitmap.height>4096||bitmap.width*bitmap.height>12_000_000)throw Error('Image dimensions exceed 4096 px or 12 million pixels: '+path);return {width:bitmap.width,height:bitmap.height}}finally{bitmap.close()}}
+export async function verifyProjectImages(project){for(const n of project.entries){if(n.asset)await verifyDecodedImage(n.path,n.asset)}return project}
