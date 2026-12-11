@@ -9,13 +9,7 @@ import {LOG_LIMIT,filterLogs,explainDiagnostic} from './debug-console.js';
 import {ProjectTree,languageFor} from './project-tree.js';
 import {FORMAT,VERSION,MAX_BACKUP,projectName,validateProject,fromSourceMap,importProject,contentSignature,projectStore} from './project-store.js';
 import {DRAFT_DELAY,recoveryStore,createDraftQueue} from './recovery-store.js';
-import * as monaco from 'monaco-editor';
-import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-import HtmlWorker from 'monaco-editor/esm/vs/language/html/html.worker?worker';
-import CssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker';
-import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
-import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
-self.MonacoEnvironment={getWorker(_,label){return new (label==='html'?HtmlWorker:label==='css'?CssWorker:label==='json'?JsonWorker:label==='javascript'||label==='typescript'?TsWorker:EditorWorker)()}};
+import {monaco,sourceEditorOptions} from './monaco-source.js';
 const $=id=>document.getElementById(id),wb=$('workbench');
 const sample=Object.freeze({'index.html':'<!doctype html>\n<html lang="en">\n<head>\n  <title>School Club</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Maker Club</h1>\n  <button id="join">Join</button>\n  <script src="script.js"></script>\n</body>\n</html>','style.css':'body { font-family: system-ui; }\nh1 { color: steelblue; }','script.js':'const button = document.querySelector("#join");\nbutton.addEventListener("click", () => { button.textContent = "Welcome!"; });'});
 const models=new Map(),views=new Map(),assets=new Map();let tree=new ProjectTree(Object.keys(sample)),selected='',expanded=new Set();
@@ -23,7 +17,7 @@ let projectId=null,revision=null,name='School Club',baseline='',savedText=new Ma
 const draftQueue=createDraftQueue();let draftId=crypto.randomUUID(),draftTimer=null,draftTouched=false,draftSeq=0,draftEnabled=true,historyRows=[],historySnapshot=null;
 let tabs=[],active=null,epoch=0,activity='explorer',sidebar=true,bottom=true,panel='problems',theme='dark',dirty=false,query='',view='split',font=14;
 try{const p=JSON.parse(localStorage.getItem('ced.wspro.layout.v1')||'{}');if(['dark','light'].includes(p.theme))theme=p.theme;if(['split','code','preview'].includes(p.view))view=p.view;if(typeof p.sidebar==='boolean')sidebar=p.sidebar;if(typeof p.bottom==='boolean')bottom=p.bottom;if(Number.isInteger(p.font)&&p.font>=11&&p.font<=24)font=p.font;if(typeof p.draftEnabled==='boolean')draftEnabled=p.draftEnabled;}catch{}
-const editor=monaco.editor.create($('editor'),{model:null,automaticLayout:true,occurrencesHighlight:'off',minimap:{enabled:false},fontSize:font,ariaLabel:'Source code editor',tabSize:2,theme:theme==='dark'?'vs-dark':'vs'});
+const editor=monaco.editor.create($('editor'),{...sourceEditorOptions,model:null,fontSize:font,ariaLabel:'Source code editor',theme:theme==='dark'?'vs-dark':'vs'});
 const output=['Workbench initialized. Save projects locally or download a backup. Run starts a restricted preview.'];
 let runtimeLogs=[],previewState='idle',runtimeError=false,previewRoute=null,runSource={},consoleLevel='all',consoleQuery='',consoleHints=true,inspection=null,inspectEnabled=false,inspectReady=false;
 const deviceWidths={desktop:1280,tablet:768,mobile:390};let deviceMode='fit',customWidth=390,previewZoom='fit';try{const p=JSON.parse(localStorage.getItem('ced.wspro.layout.v1')||'{}');if(['fit','desktop','tablet','mobile','custom'].includes(p.deviceMode))deviceMode=p.deviceMode;if(Number.isInteger(p.customWidth)&&p.customWidth>=240&&p.customWidth<=1920)customWidth=p.customWidth;if(['fit','actual'].includes(p.previewZoom))previewZoom=p.previewZoom}catch{}
