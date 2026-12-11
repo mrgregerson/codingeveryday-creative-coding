@@ -10,6 +10,7 @@ const parent=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):'';
 export class ProjectTree{
  #entries=new Map();#next=1;
  constructor(paths=[]){for(const p of paths)this.create(p,'file')}
+ static restore(entries){const t=new ProjectTree();if(!Array.isArray(entries))throw Error('Invalid project entries.');const ids=new Set();let max=0;const rows=entries.map(n=>{if(!n||!['file','folder'].includes(n.kind)||typeof n.id!=='string'||!/^entry-[1-9][0-9]{0,8}$/.test(n.id)||ids.has(n.id))throw Error('Invalid or duplicate entry identity.');ids.add(n.id);max=Math.max(max,Number(n.id.slice(6)));return {id:n.id,path:n.path,kind:n.kind}});t.#validateGraph(rows);t.#entries=new Map(rows.map(n=>[n.path,n]));t.#next=max+1;return t}
  entries(){return [...this.#entries.values()].map(x=>({...x}))}
  get(path){const n=this.#entries.get(path);return n?{...n}:null}
  children(folder=''){return this.entries().filter(n=>parent(n.path)===folder).sort((a,b)=>Number(b.kind==='folder')-Number(a.kind==='folder')||a.path.localeCompare(b.path))}
@@ -19,7 +20,7 @@ export class ProjectTree{
   for(const n of entries){validatePath(n.path);const key=n.path.toLowerCase();if(seen.has(key))throw Error('A file or folder already uses that name.');seen.add(key);const p=parent(n.path);if(p&&map.get(p)?.kind!=='folder')throw Error('Parent folder does not exist.');}
  }
  create(path,kind){validatePath(path);if(!['file','folder'].includes(kind))throw Error('Invalid entry type.');
-  const n={id:'entry-'+this.#next,path,kind};this.#validateGraph([...this.#entries.values(),n]);this.#entries.set(path,n);this.#next++;return {...n}}
+  if(this.#next>999999999)throw Error('Entry identity limit reached.');const n={id:'entry-'+this.#next,path,kind};this.#validateGraph([...this.#entries.values(),n]);this.#entries.set(path,n);this.#next++;return {...n}}
  rename(from,to){const node=this.#entries.get(from);if(!node)throw Error('Entry not found.');validatePath(to);
   if(from===to)return [];
   if(to.toLowerCase().startsWith(from.toLowerCase()+'/'))throw Error('Cannot move a folder into itself.');
