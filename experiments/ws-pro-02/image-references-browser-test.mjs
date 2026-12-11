@@ -1,0 +1,36 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {writeFile} from 'node:fs/promises';
+import {png} from './media-fixture.mjs';
+import {encodeImage} from './media-codec.js';
+const browser=await chromium.launch({headless:true}),context=await browser.newContext({viewport:{width:1366,height:768},deviceScaleFactor:1}),page=await context.newPage(),base='http://127.0.0.1:4173';
+const report={checks:[],errors:[],unexpected:[]};page.on('pageerror',e=>report.errors.push(String(e)));
+await context.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===base||['blob:','data:'].includes(u.protocol))return r.continue();report.unexpected.push(u.href);return r.abort()});
+const rootHtml='<h1>Image examples</h1><a href="pages/about.html">About</a>';
+const nestedHtml='<link rel="stylesheet" href="../css/site.css"><style>#inline{background-image:url("../assets/logo.png")} #missing{background-image:url("../assets/missing.png")} #external{background-image:url("https://example.invalid/blocked.png")}</style><h1>Image references</h1><div id="linked"></div><div id="inline"></div><div id="attribute" style="background-image:url(../assets/logo.png)"></div><div id="missing"></div><div id="external"></div><picture><source media="(min-width:600px)" srcset="../assets/large.png"><img id="picture" src="../assets/logo.png" alt="Responsive image"></picture><img id="density" src="../assets/logo.png" srcset="../assets/logo.png 1x, ../assets/large.png 2x" alt="Density image"><img id="badset" src="../assets/logo.png" srcset="../assets/logo.png 1x, ../assets/missing.png 2x" alt="Fallback"><img id="dynamic" src="../assets/logo.png" alt="Dynamic"><button id="change">Change</button><script>document.querySelector("#change").onclick=()=>{const img=document.querySelector("#dynamic");img.src="../assets/large.png";const next=new Image();next.id="created";next.alt="Created";next.setAttribute("src","../assets/logo.png");document.body.append(next);}</script>';
+const stylesheet='#linked{width:40px;height:40px;background-image:url("../assets/logo.png")} #inline,#attribute,#missing,#external{width:40px;height:40px}';
+let i=0;const file=(path,text)=>({id:'entry-'+ ++i,kind:'file',path,text}),folder=path=>({id:'entry-'+ ++i,kind:'folder',path}),image=path=>({id:'entry-'+ ++i,kind:'file',path,asset:encodeImage(path,png)});
+const project={format:'ced-web-pro',version:3,name:'Image references',entries:[file('index.html',rootHtml),folder('pages'),file('pages/about.html',nestedHtml),folder('css'),file('css/site.css',stylesheet),folder('assets'),image('assets/logo.png'),image('assets/large.png')],workspace:{tabs:['index.html'],active:'index.html',selected:'index.html',expanded:['pages','assets'],cursor:null}};
+const frame=()=>page.frameLocator('#preview-host iframe'),menu=async cmd=>{await page.locator('.menubar summary').filter({hasText:/^File$/}).click();await page.locator('.menubar details[open] [data-command="'+cmd+'"]').click()};
+async function check(name,fn){try{await fn();report.checks.push({name,pass:true})}catch(e){report.checks.push({name,pass:false,error:String(e)});throw e}}
+async function decode(selector){return frame().locator(selector).evaluate(async e=>{await e.decode();if(e.naturalWidth!==2)throw Error('Image decode failed');return e.currentSrc})}
+async function awaitCurrent(selector,expected){await frame().locator(selector).evaluate(async (e,url)=>{for(let i=0;i<100;i++){if(e.currentSrc===url&&e.complete&&e.naturalWidth>0)return;await new Promise(r=>setTimeout(r,30))}throw Error('Expected currentSrc '+url+'; got '+e.currentSrc)},expected)}
+async function background(selector){return frame().locator(selector).evaluate(async e=>{const raw=getComputedStyle(e).backgroundImage;const url=raw.match(/^url\(["']?(.*?)["']?\)$/)?.[1];if(!url?.startsWith('blob:'))throw Error('Missing local CSS image: '+raw);const img=new Image();img.src=url;await img.decode();if(img.naturalWidth!==2)throw Error('CSS image decode failed');return url})}
+try{
+ await page.goto(base+'/');await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');
+ await page.locator('#import-file').setInputFiles({name:'refs.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});await page.locator('#project-message').getByText(/Imported as unsaved copy/).waitFor();
+ await page.locator('#preview-pane [data-command=run]').click();await frame().getByRole('link',{name:'About'}).click();await frame().getByRole('heading',{name:'Image references'}).waitFor();
+ let logo,large;
+ await check('Linked CSS, inline style and style attributes use correct relative path and reuse image URL',async()=>{logo=await background('#linked');assert.equal(await background('#inline'),logo);assert.equal(await background('#attribute'),logo);assert.match(logo,/^blob:/)});
+ await check('Responsive picture changes candidate at actual mobile and tablet width; local density srcset decodes',async()=>{
+  large=await frame().locator('picture source').getAttribute('srcset').then(s=>s.split(' ')[0]);assert.match(large,/^blob:/);assert.notEqual(logo,large);
+  await page.locator('#preview-device').selectOption('mobile');await awaitCurrent('#picture',logo);
+  await page.locator('#preview-device').selectOption('tablet');await awaitCurrent('#picture',large);
+  assert.equal(await decode('#density'),logo);assert.equal(await decode('#badset'),logo);assert.equal(await frame().locator('#badset').getAttribute('srcset'),null);
+ });
+ await check('Ordinary JavaScript src setter, new Image and setAttribute decode local files',async()=>{await frame().getByRole('button',{name:'Change'}).click();await awaitCurrent('#dynamic',large);await frame().locator('#created').waitFor();assert.equal(await decode('#created'),logo)});
+ await check('Missing and external CSS images fail closed with useful warnings and no outgoing request',async()=>{for(const id of ['#missing','#external']){const value=await frame().locator(id).evaluate(e=>getComputedStyle(e).backgroundImage);assert.match(value,/data:,/)}await page.locator('[data-panel=console]').click();await page.locator('#panel-content').getByText(/Missing or unsupported local image: ..\/assets\/missing.png/).first().waitFor();assert.deepEqual(report.unexpected,[])});
+ await check('Exported source and image bytes remain original',async()=>{const [d]=await Promise.all([page.waitForEvent('download'),menu('backup')]);const chunks=[];for await(const c of await d.createReadStream())chunks.push(c);const data=JSON.parse(Buffer.concat(chunks).toString());assert.equal(data.entries.find(n=>n.path==='pages/about.html').text,nestedHtml);assert.equal(data.entries.find(n=>n.path==='css/site.css').text,stylesheet);assert.deepEqual(Buffer.from(data.entries.find(n=>n.path==='assets/logo.png').asset.base64,'base64'),png)});
+ await page.screenshot({path:'image-references.png'});assert.deepEqual(report.errors,[]);assert.deepEqual(report.unexpected,[]);
+}catch(e){report.failure=String(e);process.exitCode=1;await page.screenshot({path:'image-references-failure.png'}).catch(()=>{})}
+finally{await context.close();await browser.close();await writeFile('image-references-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report))}
