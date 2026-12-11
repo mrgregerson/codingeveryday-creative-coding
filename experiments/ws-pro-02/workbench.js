@@ -50,7 +50,7 @@ const preview=createPreview($('preview-host'),(kind,message,location=null,page=n
 function runPreview(page=previewRoute?.path||'index.html'){runtimeLogs=[];runtimeError=false;previewState='starting';if(view==='code')setView('split');$('preview-status').textContent='Starting preview…';try{const source=allSource();runSource=source;if(!Object.hasOwn(source,page))page='index.html';preview.run(source,page,Object.fromEntries(assets));note('Started '+page+' preview.')}catch(e){preview.stop();runtimeError=true;previewState='error';runtimeLogs.push({kind:'error',message:e.message});$('preview-status').textContent=e.message;panel='console';bottom=true;applyLayout()}renderPanel()}
 function stopPreview(){preview.stop();previewState='stopped';$('preview-status').textContent='Preview stopped. Press Run to restart.';$('preview-host').append(text('p','Preview stopped.'));note('Stopped website preview.');if(panel==='console')renderPanel()}
 
-function persistLayout(){try{localStorage.setItem('ced.wspro.layout.v1',JSON.stringify({theme,view,sidebar,bottom,font,draftEnabled,deviceMode,customWidth,previewZoom}))}catch{}}
+function persistLayout(){try{localStorage.setItem('ced.wspro.layout.v1',JSON.stringify({theme,view:expandedPreview?.view??view,sidebar:expandedPreview?.sidebar??sidebar,bottom:expandedPreview?.bottom??bottom,font,draftEnabled,deviceMode,customWidth,previewZoom}))}catch{}}
 function button(label,handler,cls=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.addEventListener('click',handler);return b}
 function text(tag,value){const e=document.createElement(tag);e.textContent=value;return e}
 function projectLabel(){return name}
@@ -73,7 +73,7 @@ function renderSidebar(){const host=$('sidebar-content');$('sidebar-title').text
 
 async function openLearnSample(id,solution=false){
  if(busy)return;busy=true;
- try{const project=buildLearnProject(id,solution);await verifyProjectImages(project);if(!canDiscard())return;clearProjectMessage();loadProject(project,null,null);baseline='';learnId=id;learnSolution=solution;learnStep=0;learnCompleted=new Set();updateDirty();activity='learn';sidebar=true;view='split';renderSidebar();applyLayout();$('project-message').textContent='Sample opened as an editable unsaved copy. Run when ready; Save As to keep your work.';note('Opened Learn sample: '+name)}
+ try{const project=buildLearnProject(id,solution);await verifyProjectImages(project);if(!canDiscard())return;clearProjectMessage();loadProject(project,null,null);baseline='';learnId=id;learnSolution=solution;learnStep=0;learnCompleted=new Set();updateDirty();activity='learn';if(expandedPreview){expandedPreview=null;syncExpandPreview()}sidebar=true;view='split';renderSidebar();applyLayout();$('project-message').textContent='Sample opened as an editable unsaved copy. Run when ready; Save As to keep your work.';note('Opened Learn sample: '+name)}
  catch(e){projectError(e)}finally{busy=false}
 }
 function renderLearn(host){
