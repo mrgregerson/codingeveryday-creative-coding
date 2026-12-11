@@ -1,0 +1,8 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {LEARN_SAMPLES,buildLearnProject,buildCompletedLearnProject} from './learn-samples.js';
+import {diagnoseProject} from './project-diagnostics.js';
+import {exportZip,importZip} from './project-zip.js';
+const split=p=>({files:Object.fromEntries(p.entries.filter(n=>n.kind==='file'&&!n.asset).map(n=>[n.path,n.text])),assets:Object.fromEntries(p.entries.filter(n=>n.asset).map(n=>[n.path,n.asset]))});
+test('Every completed example is independent, valid, and differs meaningfully from the starter',()=>{for(const lesson of LEARN_SAMPLES){const starter=split(buildLearnProject(lesson.id));const p=buildCompletedLearnProject(lesson.id),complete=split(p);assert.match(p.name,/Completed example$/);assert.notDeepEqual(complete,starter,lesson.id);assert.deepEqual(diagnoseProject(complete.files,complete.assets).issues,[],lesson.id);assert.deepEqual(split(buildLearnProject(lesson.id)),starter)}});
+test('Completed portable example has contact page and moved CSS; starter stays unchanged',()=>{const {files}=split(buildCompletedLearnProject('portable'));assert.match(files['index.html'],/pages\/contact\.html/);assert.match(files['pages/contact.html'],/Contact our club/);assert.ok(files['css/portfolio.css']);assert.equal(files['css/site.css'],undefined);assert.match(files['pages/projects.html'],/\.\.\/css\/portfolio\.css/);assert.equal(split(buildLearnProject('portable')).files['pages/contact.html'],undefined)});
+test('All completed variants survive ZIP and reject unknown example IDs',async()=>{assert.throws(()=>buildCompletedLearnProject('unknown'));for(const s of LEARN_SAMPLES){const p=buildCompletedLearnProject(s.id);assert.deepEqual(split(await importZip(exportZip(p))),split(p))}});
