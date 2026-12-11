@@ -2,6 +2,7 @@
 import {validateImages} from './media-codec.js';
 import {rewriteCssImages,rewriteSrcset} from './image-references.js';
 import {normalizeLocation} from './debug-console.js';
+import {collectElement,normalizeInspection,INSPECT_STYLES,BOX_SIDES} from './element-inspector.js';
 export const PREVIEW_CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; worker-src 'none'";
 const encode=v=>JSON.stringify(v).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 export function snapshot(files){
@@ -31,7 +32,7 @@ export function resolvePage(href,files,from='index.html'){
  if(fragment.length>240||/[\u0000-\u001f\u007f]/.test(fragment))return null;
  return {path:name,fragment};
 }
-function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
+function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet,collect,styles,sides){
  const nativeSend=parent.postMessage.bind(parent);let count=0;
  const sourcePaths=new Map();
  function findLocation(stack,filename,line,column){
@@ -41,6 +42,29 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
   return m&&sourcePaths.has(m[1])?{path:sourcePaths.get(m[1]),line:Number(m[2]),column:Number(m[3])}:null;
  }
  function send(kind,message,location=null){if(count++>=100)return;try{nativeSend({wspro:token,kind,message:String(message).slice(0,1500),location},'*')}catch{}}
+ let inspecting=false,selectedElement=null,inspectionCount=0,outline=null;
+ function clearOutline(){outline?.remove();outline=null}
+ function highlight(element){
+  clearOutline();const r=element.getBoundingClientRect();outline=document.createElement('div');
+  Object.assign(outline.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',boxSizing:'border-box',border:'2px solid #2785e8',background:'rgba(39,133,232,.10)',pointerEvents:'none',zIndex:'2147483647'});
+  outline.setAttribute('aria-hidden','true');document.body.append(outline);
+ }
+ function publishInspection(){
+  if(!inspecting||!selectedElement?.isConnected||inspectionCount++>=120)return;
+  try{const info=collect(selectedElement,styles,sides);highlight(selectedElement);nativeSend({wspro:token,kind:'inspection',info},'*')}catch{}
+ }
+ window.addEventListener('message',e=>{
+  const d=e.data;if(e.source!==parent||!d||d.wspro!==token||d.kind!=='inspect-command'||!['enable','disable','refresh','parent','clear'].includes(d.action))return;
+  if(d.action==='enable'){inspecting=true;selectedElement=null;clearOutline()}
+  else if(d.action==='disable'||d.action==='clear'){if(d.action==='disable')inspecting=false;selectedElement=null;clearOutline()}
+  else if(inspecting&&d.action==='parent'&&selectedElement?.parentElement){selectedElement=selectedElement.parentElement;publishInspection()}
+  else if(inspecting&&d.action==='refresh')publishInspection();
+ });
+ // Use the capture phase so ordinary links and buttons do not activate during picking.
+ window.addEventListener('click',e=>{if(!inspecting)return;e.preventDefault();e.stopImmediatePropagation();if(e.target instanceof Element&&e.target!==outline){selectedElement=e.target;publishInspection()}},true);
+ window.addEventListener('keydown',e=>{if(inspecting&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();inspecting=false;selectedElement=null;clearOutline();nativeSend({wspro:token,kind:'inspection-exit'},'*')}},true);
+ let refreshTimer;function scheduleInspection(){if(!inspecting||!selectedElement)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(selectedElement?.isConnected)publishInspection();else clearOutline()},100)}
+ window.addEventListener('resize',scheduleInspection);window.addEventListener('scroll',scheduleInspection,true);
  const objectUrls=new Map();
  function mediaUrl(raw,from=page,kind='image'){
   if(typeof raw!=='string')return null;
@@ -136,22 +160,24 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
  }catch(e){send('error',String(e))}
 }
 export function makePreview(files,token,page='index.html',fragment='',assets={}){
- return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveLocal.toString()+','+encode(page)+',' +encode(fragment)+',' +encode(assets)+','+rewriteCssImages.toString()+','+rewriteSrcset.toString()+');<\/script></body></html>';
+ return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveLocal.toString()+','+encode(page)+',' +encode(fragment)+',' +encode(assets)+','+rewriteCssImages.toString()+',' +rewriteSrcset.toString()+','+collectElement.toString()+','+encode(INSPECT_STYLES)+','+encode(BOX_SIDES)+');<\/script></body></html>';
 }
-export function createPreview(host,onMessage,onLocation=()=>{}){
- let frame=null,token='',timer=null,received=0,data=null,images={},history=[],position=-1;
- function removeFrame(){clearTimeout(timer);timer=null;const old=frame;frame=null;token='';if(old)old.remove();host.replaceChildren()}
+export function createPreview(host,onMessage,onLocation=()=>{},onInspection=()=>{}){
+ let frame=null,token='',timer=null,received=0,data=null,images={},history=[],position=-1,inspectionReceived=0,inspectionEnabled=false;
+ function removeFrame(){clearTimeout(timer);timer=null;const old=frame;frame=null;token='';if(old)old.remove();inspectionEnabled=false;onInspection(null,false);host.replaceChildren()}
  function notify(){onLocation({route:history[position]||null,canBack:position>0,canForward:position>=0&&position<history.length-1})}
  function stop(){removeFrame();data=null;images={};history=[];position=-1;notify()}
  function show(){
-  const route=history[position];removeFrame();token=crypto.randomUUID();received=0;let loads=0;
+  const route=history[position];removeFrame();token=crypto.randomUUID();received=0;inspectionReceived=0;let loads=0;
   const current=document.createElement('iframe');frame=current;current.title='Website output';current.setAttribute('sandbox','allow-scripts');current.setAttribute('referrerpolicy','no-referrer');current.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'");
   current.addEventListener('load',()=>{if(frame===current&&++loads>1){stop();onMessage('error','Preview navigated away; stopped.')}});
   current.srcdoc=makePreview(data,token,route.path,route.fragment,images);host.append(current);notify();timer=setTimeout(()=>{if(frame===current)onMessage('warn','No ready signal. Stop or reload the preview if needed.')},8000);
  }
  function navigate(route){history=history.slice(0,position+1);history.push(route);if(history.length>100)history.shift();position=history.length-1;show()}
  function receive(e){
-  const d=e.data;if(!frame||e.source!==frame.contentWindow||e.origin!=='null'||!d||d.wspro!==token||!['ready','log','info','warn','error','network','navigate'].includes(d.kind)||typeof d.message!=='string')return;
+  const d=e.data;if(!frame||e.source!==frame.contentWindow||e.origin!=='null'||!d||d.wspro!==token)return;
+  if(d.kind==='inspection'||d.kind==='inspection-exit'){if(!inspectionEnabled||inspectionReceived++>=120)return;if(d.kind==='inspection-exit'){inspectionEnabled=false;onInspection(null,false)}else{const info=normalizeInspection(d.info);if(info)onInspection(info,true)}return}
+  if(!['ready','log','info','warn','error','network','navigate'].includes(d.kind)||typeof d.message!=='string')return;
   if(received++>=120)return;
   if(d.kind==='navigate'){const route=resolvePage(d.message,data,history[position].path);if(!route){onMessage('warn','Missing or unsupported local page: '+d.message.slice(0,250));return}navigate(route);return}
   if(d.kind==='ready'){clearTimeout(timer);timer=null}onMessage(d.kind,d.message.slice(0,1500),normalizeLocation(d.location,data),history[position]?.path||null);
@@ -160,5 +186,5 @@ export function createPreview(host,onMessage,onLocation=()=>{}){
  return {run(files,page='index.html',assets={}){
   const next=snapshot(files);if(!Object.hasOwn(next,page)||!/\.html?$/i.test(page))throw Error('Choose an existing HTML page to preview.');
   validateImages(Object.entries(assets).map(([path,asset])=>({path,asset})));images=Object.fromEntries(Object.entries(assets).map(([path,asset])=>[path,{...asset}]));data=next;history=[{path:page,fragment:''}];position=0;show();
- },home(){if(data)navigate({path:'index.html',fragment:''})},back(){if(position>0){position--;show()}},forward(){if(position<history.length-1){position++;show()}},stop,dispose(){stop();window.removeEventListener('message',receive)}};
+ },inspect(action){if(!frame||!['enable','disable','refresh','parent','clear'].includes(action))return false;if(action==='enable')inspectionEnabled=true;else if(action==='disable')inspectionEnabled=false;frame.contentWindow.postMessage({wspro:token,kind:'inspect-command',action},'*');return true},home(){if(data)navigate({path:'index.html',fragment:''})},back(){if(position>0){position--;show()}},forward(){if(position<history.length-1){position++;show()}},stop,dispose(){stop();window.removeEventListener('message',receive)}};
 }
