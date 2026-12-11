@@ -1,0 +1,68 @@
+"""Actual built App Studio with synthetic projects; no cloud account calls."""
+from pathlib import Path
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from functools import partial
+from threading import Thread
+from playwright.sync_api import sync_playwright,expect
+import json
+root=Path(__file__).resolve().parent.parent/'dist'
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root)))
+Thread(target=server.serve_forever,daemon=True).start()
+base='http://127.0.0.1:'+str(server.server_port)+'/app/'
+with sync_playwright() as pw:
+ browser=pw.chromium.launch()
+ p=browser.new_page(viewport={'width':1366,'height':850},accept_downloads=True)
+ p.on('dialog',lambda d:d.accept())
+ p.goto(base)
+ expect(p.locator('#design')).to_be_visible(timeout=30000)
+ p.locator('#design').click()
+ p.get_by_role('button',name='Choose from library').click()
+ expect(p.locator('#app-image-library-count')).to_have_text('24 of 303 images',timeout=20000)
+ p.locator('#app-image-library-search').fill('forest landscape')
+ p.get_by_role('button',name='Choose Forest Landscape',exact=True).click()
+ expect(p.locator('#status')).to_contain_text('Added Forest Landscape',timeout=15000)
+ assert 'data:image/png;base64,' in p.locator('#stage').evaluate('(el)=>el.style.backgroundImage')
+ p.locator('.component-tile').filter(has_text='Image').click()
+ p.get_by_role('button',name='Choose from library').click()
+ expect(p.locator('#app-image-library-count')).to_have_text('303 of 303 images')
+ p.locator('#app-image-library-category').select_option('Animals')
+ expect(p.locator('#app-image-library-count')).to_have_text('10 of 303 images')
+ p.locator('#app-image-library-search').fill('elephant')
+ p.get_by_role('button',name='Choose Elephant',exact=True).click()
+ expect(p.locator('#stage [data-id="image1"] img')).to_be_visible(timeout=15000)
+ p.locator('#project-name').fill('Asset fixture')
+ p.locator('#save').click()
+ expect(p.locator('#status')).to_contain_text('Saved in this browser')
+ saved=p.evaluate("JSON.parse(localStorage.getItem('codingeveryday-app-studio.v1')).projects[0]")
+ assert saved['screens'][0]['image'].startswith('data:image/png;base64,')
+ assert saved['screens'][0]['elements'][0]['image'].startswith('data:image/png;base64,')
+ p.reload()
+ if not p.locator('#project-menu').evaluate('(el)=>el.open'): p.locator('#project-menu summary').click()
+ p.locator('#saved').select_option(saved['id'])
+ expect(p.locator('#status')).to_contain_text('Opened Asset fixture')
+ expect(p.locator('#stage [data-id="image1"] img')).to_be_visible()
+ if not p.locator('#project-menu').evaluate('(el)=>el.open'): p.locator('#project-menu summary').click()
+ with p.expect_download() as backup: p.locator('#download').click()
+ data=json.loads(Path(backup.value.path()).read_text())
+ assert data['screens']==saved['screens']
+ p.locator('#export').click()
+ with p.expect_download() as exported: p.locator('#share-download').click()
+ html=Path(exported.value.path()).read_text()
+ assert 'Artwork credits' in html and 'Kenney' in html and saved['screens'][0]['image'] in html
+ p.locator('#close-share').click()
+ p.locator('#design').click()
+ p.locator('#design-panel select[aria-label="Selected element"]').select_option('image1')
+ p.get_by_role('button',name='Remove image').click()
+ expect(p.locator('#stage [data-id="image1"] img')).to_have_count(0)
+ p.locator('#design-panel select[aria-label="Selected element"]').select_option('')
+ p.get_by_role('button',name='Choose from library').click()
+ p.locator('#app-image-library-close').click()
+ assert not p.locator('#app-image-library').is_visible()
+ p.set_viewport_size({'width':390,'height':844})
+ p.get_by_role('button',name='Choose from library').click()
+ expect(p.locator('#app-image-library-count')).to_have_text('24 of 303 images')
+ assert p.locator('#app-image-library').evaluate('(el)=>el.getBoundingClientRect().width<=innerWidth')
+ p.locator('#app-image-library-close').click()
+ print('Actual App Studio: background + image, search, persistence, backup, HTML export, removal and narrow picker PASS')
+ browser.close()
+server.shutdown()
