@@ -32,14 +32,14 @@ export const LEARN_SAMPLES=[
   {title:'Use the console',file:'js/quiz.js',task:'Open Console and choose Logs in the Level menu. Answer again; click a reported source location if available.',expect:'The score message appears.'},
   {title:'Change the question',file:'index.html',task:'Write a new question and change the answer choices and matching condition in js/quiz.js.',expect:'The new question works when you Run.'},
   {title:'Test an error',file:'js/quiz.js',task:'Temporarily misspell score in the console.log call, run, read the learning hint and fix it.',expect:'The error disappears after correction and rerunning.'}
- ],build:()=>({files:{'index.html':page('Science Quiz',nav('Science Quiz')+'<main><section class="card"><h2>Which planet is closest to the Sun?</h2><button data-answer="Earth">Earth</button> <button data-answer="Mercury">Mercury</button><p id="feedback">Choose an answer.</p><p>Score: <span id="score">0</span></p><button id="reset">Reset</button></section></main>','style.css','js/quiz.js'),'style.css':baseCss,'js/quiz.js':'let score = 0;\nlet answered = false;\nconst feedback = document.getElementById("feedback");\nconst scoreView = document.getElementById("score");\ndocument.querySelectorAll("[data-answer]").forEach(button => {\n  button.onclick = () => {\n    if (answered) return;\n    if (button.dataset.answer === "Mercury") {\n      score += 1;\n      answered = true;\n      feedback.textContent = "Correct!";\n    } else {\n      feedback.textContent = "Try again.";\n    }\n    scoreView.textContent = score;\n    console.log("Score:", score);\n  };\n});\ndocument.getElementById("reset").onclick = () => {\n  score = 0; answered = false;\n  scoreView.textContent = score;\n  feedback.textContent = "Choose an answer.";\n};\n'}})},
+ ],build:()=>({files:{'index.html':page('Science Quiz',nav('Science Quiz')+'<main><section class="card"><h2>Which planet is closest to the Sun?</h2><button data-answer="Earth">Earth</button> <button data-answer="Mercury">Mercury</button><p id="feedback">Choose an answer.</p><p>Score: <span id="score">0</span></p><button id="reset">Reset</button></section></main>','style.css','js/quiz.js'),'style.css':baseCss,'js/quiz.js':'let score = 0;\nlet answered = false;\nconst feedback = document.getElementById("feedback");\nconst scoreView = document.getElementById("score");\ndocument.querySelectorAll("[data-answer]").forEach(button => {\n  button.onclick = () => {\n    if (answered) return;\n    if (button.dataset.answer === "Mercury") {\n      score += 1;\n      answered = true;\n      feedback.textContent = "Correct!";\n    } else {\n      feedback.textContent = "Try again.";\n    }\n    scoreView.textContent = score;\n    console.log("Score:", score);\n  };\n});\ndocument.getElementById("reset").onclick = () => {\n  score = 0;\n  answered = false;\n  scoreView.textContent = score;\n  feedback.textContent = "Choose an answer.";\n};\n'}})},
  {id:'exhibit',title:'04 · Multimedia Museum Exhibit',level:'Intermediate',description:'Build an exhibit with vector graphics, audio and a local video.',focus:['SVG','WAV','MP3','Ogg','WebM','Media paths'],steps:[
   {title:'Explore the exhibit',file:'index.html',task:'Run, inspect the SVG illustration and open the media page.',expect:'Both pages and the shared styles work.'},
   {title:'Compare sound formats',file:'pages/media.html',task:'Play the short WAV, MP3, Vorbis and Opus tones. Inspect the assets to compare size and metadata.',expect:'Supported codecs play the same original test tone; unsupported codecs are recorded, not silently ignored.'},
   {title:'Try video',file:'pages/media.html',task:'Play the silent one-second WebM color test clip. Test the Play tone button too.',expect:'Video playback time advances; the JavaScript button plays the WAV tone.'},
   {title:'Import a replacement',file:'pages/media.html',task:'In Explorer, select assets and click Import audio or Import video. Use Copy path in the asset inspector and update the source in pages/media.html.',expect:'The local media inspector and preview play a supported file.'},
   {title:'Export the exhibit',file:'index.html',task:'Choose File > Save As, then Export website ZIP. Choose Import website ZIP and Run the imported copy.',expect:'Media bytes and original relative paths are preserved. MP4 is optional and browser-dependent.'}
- ],build:()=>({files:{'index.html':page('Museum Exhibit',nav('Multimedia Museum Exhibit','<a href="index.html">Home</a><a href="pages/media.html">Media</a>')+'<main><section class="card"><img src="assets/exhibit.svg" alt="Illustrated landscape"><h2>Sound and moving images</h2><p>Compare media formats and make this exhibit your own.</p></section></main>'),'pages/media.html':page('Media Lab',nav('Media Lab','<a href="../index.html">Home</a>')+'<main><h2>Original one-second test tones</h2><section class="card"><p>WAV</p><audio controls src="../assets/tone.wav"></audio><p>MP3</p><audio controls src="../assets/tone.mp3"></audio><p>Ogg Vorbis</p><audio controls src="../assets/tone.ogg"></audio><p>Ogg Opus</p><audio controls src="../assets/tone.opus"></audio><button id="play">Play tone</button></section><section class="card"><h2>Silent WebM color test</h2><video width="320" controls playsinline poster="../assets/exhibit.svg"><source src="../assets/clip.webm" type="video/webm"></video><p>A one-second blue test clip; replace it with your own exhibit video.</p></section></main>','../style.css','../js/media.js'),'style.css':baseCss,'js/media.js':'const tone = new Audio("../assets/tone.wav");\ndocument.getElementById("play").onclick = () => tone.play().catch(e => console.warn(e.message));\n'},media:{'assets/exhibit.svg':enc.encode(svg('lightblue','Exhibit landscape')),'assets/tone.wav':wav(),'assets/tone.mp3':bytes('tone.mp3'),'assets/tone.ogg':bytes('tone.ogg'),'assets/tone.opus':bytes('tone.opus'),'assets/clip.webm':bytes('clip.webm')}})},
+ ],build:()=>({files:{'index.html':page('Museum Exhibit',nav('Multimedia Museum Exhibit','<a href="index.html">Home</a><a href="pages/media.html">Media</a>')+'<main><section class="card"><img src="assets/exhibit.svg" alt="Illustrated landscape"><h2>Sound and moving images</h2><p>Compare media formats and make this exhibit your own.</p></section></main>'),'pages/media.html':page('Media Lab',nav('Media Lab','<a href="../index.html">Home</a>')+'<main><h2>Original one-second test tones</h2><section class="card"><p>WAV</p><audio controls src="../assets/tone.wav"></audio><p>MP3</p><audio controls src="../assets/tone.mp3"></audio><p>Ogg Vorbis</p><audio controls src="../assets/tone.ogg"></audio><p>Ogg Opus</p><audio controls src="../assets/tone.opus"></audio><button id="play">Play tone</button></section><section class="card"><h2>Silent WebM color test</h2><video width="320" controls playsinline poster="../assets/exhibit.svg"><source src="../assets/clip.webm" type="video/webm"></video><p>A one-second blue test clip; replace it with your own exhibit video.</p></section></main>','../style.css','../js/media.js'),'style.css':baseCss,'js/media.js':'const tone = new Audio("../assets/tone.wav");\ndocument.getElementById("play").onclick = () => {\n  tone.play().catch(e => console.warn(e.message));\n};\n'},media:{'assets/exhibit.svg':enc.encode(svg('lightblue','Exhibit landscape')),'assets/tone.wav':wav(),'assets/tone.mp3':bytes('tone.mp3'),'assets/tone.ogg':bytes('tone.ogg'),'assets/tone.opus':bytes('tone.opus'),'assets/clip.webm':bytes('clip.webm')}})},
  {id:'debug',title:'05 · Debugging Workshop',level:'Intermediate',description:'Find intentional errors using Problems, Console and Inspector; compare the repaired version.',focus:['Static diagnostics','Runtime errors','Relative paths','Inspector'],steps:[
   {title:'Predict before running',file:'index.html',task:'Open Problems and click Check project. Find the duplicate ID, broken stylesheet and incorrect image capitalization.',expect:'Static checks report the intentional source issues without executing the page.'},
   {title:'Repair HTML',file:'index.html',task:'Change the duplicate ID, fix the stylesheet href and image src, add meaningful alt text, and repair the anchor.',expect:'The corresponding project warnings disappear.'},
@@ -58,10 +58,54 @@ export function buildLearnProject(id,solution=false){
  const lesson=LEARN_SAMPLES.find(s=>s.id===id);if(!lesson||solution&&!lesson.hasSolution)throw Error('Unknown sample project.');
  return assembleLearnProject(lesson,lesson.build(solution),solution?' — Repaired':'');
 }
+// Format only our original, known Learn templates, after applying completed-example
+// substitutions. This is not a general-purpose HTML or CSS formatter.
+const sampleContainers=new Set(['html','head','body','header','nav','main','section','div','article','picture','video']);
+function readableLearnHtml(source){
+ // Keep leaf markup and inline text together; put the structural elements on their
+ // own lines. The built-in templates contain no raw-text blocks or preformatted text.
+ const parts=source.split(/(<\/?(?:html|head|body|header|nav|main|section|div|article|picture|video)\b[^>]*>)/gi);
+ let depth=0;const lines=[];
+ const line=s=>{if(s.trim())lines.push('  '.repeat(depth)+s.trim())};
+ for(const part of parts){
+  if(!part.trim())continue;
+  const match=/^<(\/?)([a-z]+)\b[^>]*>$/i.exec(part);
+  if(match&&sampleContainers.has(match[2].toLowerCase())){
+   if(match[1])depth=Math.max(0,depth-1);
+   line(part);
+   if(!match[1])depth++;
+  }else{
+   // The original templates use one-line leaf elements, e.g. a heading, an
+   // anchor, an image, a button, or a paragraph containing inline markup.
+   for(const item of part.trim().split(/(?<=<\/(?:h[1-6]|p|a|button|audio|title|script)>|<!(?:doctype)[^>]*>|<(?:meta|link|img|source)\b[^>]*>)[ \t\r\n]*(?=<)/i))line(item);
+  }
+ }
+ return lines.join('\n')+'\n';
+}
+function readableLearnCss(source){
+ // All sample styles are static rules with ordinary property/value pairs,
+ // not strings containing braces or semicolons. Restrict this to built-ins.
+ let depth=0,buffer='',lines=[];
+ const emit=s=>{s=s.trim();if(s)lines.push('  '.repeat(depth)+s)};
+ for(const ch of source){
+  if(ch==='{'){emit(buffer.trim()+' {');buffer='';depth++}
+  else if(ch===';'){if(buffer.trim())emit(buffer.trim().replace(/^([\w-]+)\s*:\s*/,'$1: ')+';');buffer=''}
+  else if(ch==='}'){if(buffer.trim())emit(buffer.trim().replace(/^([\w-]+)\s*:\s*/,'$1: ')+';');buffer='';depth=Math.max(0,depth-1);emit('}');if(!depth)lines.push('')}
+  else buffer+=ch;
+ }
+ if(buffer.trim())emit(buffer);
+ return lines.join('\n').trimEnd()+'\n';
+}
+function readableLearnSource(path,source){
+ if(/\.html?$/i.test(path))return readableLearnHtml(source);
+ if(/\.css$/i.test(path))return readableLearnCss(source);
+ return source;
+}
+
 function assembleLearnProject(lesson,{files,media={},folders=[]},suffix=''){
  const tree=new ProjectTree(),records=new Map();
  function ensure(path){const parts=path.split('/');for(let i=1;i<parts.length;i++){const folder=parts.slice(0,i).join('/');if(!tree.get(folder))tree.create(folder,'folder')}}
- for(const [path,source] of Object.entries(files)){ensure(path);tree.create(path,'file');records.set(path,{text:source})}
+ for(const [path,source] of Object.entries(files)){ensure(path);tree.create(path,'file');records.set(path,{text:readableLearnSource(path,source)})}
  for(const [path,data] of Object.entries(media)){ensure(path);tree.create(path,'file');records.set(path,{asset:encodeImage(path,data)})}
  for(const path of folders){ensure(path);if(!tree.get(path))tree.create(path,'folder')}
  const projectName=lesson.title.slice(5)+suffix;
