@@ -1,5 +1,6 @@
 // A disposable, opaque-origin preview. Not a hardened runtime or a full virtual web server.
 import {validateImages} from './media-codec.js';
+import {rewriteCssImages,rewriteSrcset} from './image-references.js';
 export const PREVIEW_CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; worker-src 'none'";
 const encode=v=>JSON.stringify(v).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 export function snapshot(files){
@@ -29,9 +30,36 @@ export function resolvePage(href,files,from='index.html'){
  if(fragment.length>240||/[\u0000-\u001f\u007f]/.test(fragment))return null;
  return {path:name,fragment};
 }
-function boot(files,token,resolve,page,fragment,assets){
+function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
  const nativeSend=parent.postMessage.bind(parent);let count=0;
  function send(kind,message){if(count++>=100)return;try{nativeSend({wspro:token,kind,message:String(message).slice(0,1500)},'*')}catch{}}
+ const objectUrls=new Map();
+ function imageUrl(raw,from=page){
+  if(typeof raw!=='string')return null;
+  const path=resolve(raw,assets,from),asset=path&&assets[path];
+  if(!asset){send('warn','Missing or unsupported local image: '+raw.slice(0,250));return null}
+  if(!objectUrls.has(path)){
+   const bytes=Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0));objectUrls.set(path,URL.createObjectURL(new Blob([bytes],{type:asset.mime})));
+  }
+  return objectUrls.get(path);
+ }
+ window.addEventListener('pagehide',()=>{for(const url of objectUrls.values())URL.revokeObjectURL(url);objectUrls.clear()},{once:true});
+ const embedded=raw=>/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|blob:)/i.test(raw);
+ const mapSrc=raw=>embedded(raw)?raw:imageUrl(raw);
+ function mapSet(raw){const mapped=rewriteSet(raw,v=>/^blob:/i.test(v)?v:imageUrl(v));if(!mapped)send('warn','Unsupported or missing local srcset: '+raw.slice(0,250));return mapped}
+ // Preserve ordinary JavaScript image assignments within this disposable frame.
+ function installImageAssignments(){
+  const proto=HTMLImageElement.prototype,nativeSet=Element.prototype.setAttribute;
+  for(const name of ['src','srcset']){
+   const descriptor=Object.getOwnPropertyDescriptor(proto,name);
+   const map=name==='src'?mapSrc:mapSet;
+   if(descriptor?.set&&descriptor.configurable)Object.defineProperty(proto,name,{...descriptor,set(value){const raw=String(value);descriptor.set.call(this,raw?map(raw)||'data:,':'')}});
+  }
+  Object.defineProperty(proto,'setAttribute',{configurable:true,writable:true,value:function(name,value){
+   const key=String(name).toLowerCase(),raw=String(value);
+   return nativeSet.call(this,name,raw&&key==='src'?mapSrc(raw)||'data:,':raw&&key==='srcset'?mapSet(raw)||'':value);
+  }});
+ }
  function printable(x){try{return typeof x==='string'?x:JSON.stringify(x)??String(x)}catch{return String(x)}}
  for(const method of ['log','info','warn','error']){const original=console[method].bind(console);console[method]=(...args)=>{original(...args);send(method,args.map(printable).join(' '))}}
  window.addEventListener('error',e=>send('error',e.message||'Runtime error'));
@@ -53,26 +81,28 @@ function boot(files,token,resolve,page,fragment,assets){
    else scripts.push({name:'inline script',code:node.textContent});
    node.remove();
   }
+  // Inline styles resolve against the HTML page; linked CSS resolves against the stylesheet.
+  const css=(code,from)=>rewriteCss(code,raw=>imageUrl(raw,from),message=>send('warn',message));
+  for(const node of parsed.querySelectorAll('style'))node.textContent=css(node.textContent,page);
+  for(const node of parsed.querySelectorAll('[style]'))node.setAttribute('style',css(node.getAttribute('style'),page));
   for(const node of parsed.querySelectorAll('link')){
    const href=node.getAttribute('href')||'',rel=(node.getAttribute('rel')||'').toLowerCase();
-   if(rel==='stylesheet'){const name=resolve(href,files,page);if(name&&/\.css$/i.test(name)){const style=parsed.createElement('style');style.textContent=files[name];if(node.media)style.media=node.media;node.replaceWith(style);continue}send('warn','Missing or unsupported stylesheet: '+href)}
+   if(rel==='stylesheet'){const name=resolve(href,files,page);if(name&&/\.css$/i.test(name)){const style=parsed.createElement('style');style.textContent=css(files[name],name);if(node.media)style.media=node.media;node.replaceWith(style);continue}send('warn','Missing or unsupported stylesheet: '+href)}
    node.remove();
   }
   for(const node of parsed.querySelectorAll('img')){
    const src=node.getAttribute('src');
-   if(node.hasAttribute('srcset')){node.removeAttribute('srcset');send('warn','Image srcset is not supported in this preview.')}
-   if(src!==null&&!/^data:image\/(png|jpeg|gif|webp);base64,/i.test(src)){
-    const path=resolve(src,assets,page),asset=path&&assets[path];
-    if(asset)node.setAttribute('src','data:'+asset.mime+';base64,'+asset.base64);
-    else{node.removeAttribute('src');send('warn','Missing or unsupported local image: '+src)}
-   }
+   if(src!==null&&!embedded(src)){const mapped=imageUrl(src);if(mapped)node.setAttribute('src',mapped);else node.removeAttribute('src')}
   }
-  for(const node of parsed.querySelectorAll('picture source[srcset]'))node.removeAttribute('srcset');
+  for(const node of parsed.querySelectorAll('img[srcset],picture source[srcset]')){
+   const mapped=mapSet(node.getAttribute('srcset'));if(mapped)node.setAttribute('srcset',mapped);else node.removeAttribute('srcset');
+  }
   for(const node of parsed.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal'))node.remove();
   // Keep styles in document order; omit unrelated head elements and external resources.
   for(const style of parsed.head.querySelectorAll('style'))document.head.append(document.importNode(style,true));
   for(const a of parsed.body.attributes)if(['class','id','style','dir'].includes(a.name))document.body.setAttribute(a.name,a.value);
   document.body.replaceChildren(...Array.from(parsed.body.childNodes).map(n=>document.importNode(n,true)));
+  installImageAssignments();
   // All supported scripts run after the body has been installed. Async/defer/module parity is out of scope.
   for(const {name,code} of scripts){const script=document.createElement('script');script.textContent=code+'\n//# sourceURL=wspro-'+name.replace(/[^a-zA-Z0-9_.\/-]/g,'_');document.body.append(script)}
   if(fragment)document.getElementById(fragment)?.scrollIntoView();
@@ -80,7 +110,7 @@ function boot(files,token,resolve,page,fragment,assets){
  }catch(e){send('error',String(e))}
 }
 export function makePreview(files,token,page='index.html',fragment='',assets={}){
- return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveLocal.toString()+','+encode(page)+',' +encode(fragment)+','+encode(assets)+');<\/script></body></html>';
+ return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveLocal.toString()+','+encode(page)+',' +encode(fragment)+',' +encode(assets)+','+rewriteCssImages.toString()+','+rewriteSrcset.toString()+');<\/script></body></html>';
 }
 export function createPreview(host,onMessage,onLocation=()=>{}){
  let frame=null,token='',timer=null,received=0,data=null,images={},history=[],position=-1;
