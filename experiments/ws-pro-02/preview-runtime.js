@@ -34,15 +34,17 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
  const nativeSend=parent.postMessage.bind(parent);let count=0;
  function send(kind,message){if(count++>=100)return;try{nativeSend({wspro:token,kind,message:String(message).slice(0,1500)},'*')}catch{}}
  const objectUrls=new Map();
- function imageUrl(raw,from=page){
+ function mediaUrl(raw,from=page,kind='image'){
   if(typeof raw!=='string')return null;
   const path=resolve(raw,assets,from),asset=path&&assets[path];
-  if(!asset){send('warn','Missing or unsupported local image: '+raw.slice(0,250));return null}
+  if(!asset||!asset.mime.startsWith(kind+'/')){send('warn','Missing or unsupported local '+kind+': '+raw.slice(0,250));return null}
   if(!objectUrls.has(path)){
    const bytes=Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0));objectUrls.set(path,URL.createObjectURL(new Blob([bytes],{type:asset.mime})));
   }
   return objectUrls.get(path);
  }
+ const imageUrl=(raw,from=page)=>mediaUrl(raw,from,'image');
+ const audioUrl=raw=>mediaUrl(raw,page,'audio');
  window.addEventListener('pagehide',()=>{for(const url of objectUrls.values())URL.revokeObjectURL(url);objectUrls.clear()},{once:true});
  const embedded=raw=>/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|blob:)/i.test(raw);
  const mapSrc=raw=>embedded(raw)?raw:imageUrl(raw);
@@ -59,6 +61,15 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
    const key=String(name).toLowerCase(),raw=String(value);
    return nativeSet.call(this,name,raw&&key==='src'?mapSrc(raw)||'data:,':raw&&key==='srcset'?mapSet(raw)||'':value);
   }});
+ }
+ function installAudioAssignments(){
+  const proto=HTMLMediaElement.prototype,nativeSet=Element.prototype.setAttribute,descriptor=Object.getOwnPropertyDescriptor(proto,'src');
+  const map=value=>{const raw=String(value);return !raw||/^blob:/i.test(raw)?raw:audioUrl(raw)||'data:,'};
+  if(descriptor?.set&&descriptor.configurable)Object.defineProperty(proto,'src',{...descriptor,set(value){descriptor.set.call(this,this instanceof HTMLAudioElement?map(value):value)}});
+  Object.defineProperty(HTMLAudioElement.prototype,'setAttribute',{configurable:true,writable:true,value:function(name,value){const key=String(name).toLowerCase();return nativeSet.call(this,name,key==='src'?map(value):value)}});
+  const NativeAudio=window.Audio;
+  function LocalAudio(src){const node=new NativeAudio();if(arguments.length)node.src=src;return node}
+  LocalAudio.prototype=NativeAudio.prototype;Object.setPrototypeOf(LocalAudio,NativeAudio);window.Audio=LocalAudio;
  }
  function printable(x){try{return typeof x==='string'?x:JSON.stringify(x)??String(x)}catch{return String(x)}}
  for(const method of ['log','info','warn','error']){const original=console[method].bind(console);console[method]=(...args)=>{original(...args);send(method,args.map(printable).join(' '))}}
@@ -97,12 +108,16 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet){
   for(const node of parsed.querySelectorAll('img[srcset],picture source[srcset]')){
    const mapped=mapSet(node.getAttribute('srcset'));if(mapped)node.setAttribute('srcset',mapped);else node.removeAttribute('srcset');
   }
+  for(const node of parsed.querySelectorAll('audio[src],audio source[src]')){
+   const mapped=audioUrl(node.getAttribute('src'));if(mapped)node.setAttribute('src',mapped);else node.removeAttribute('src');
+  }
+  for(const node of parsed.querySelectorAll('audio')){node.removeAttribute('autoplay');node.setAttribute('preload','metadata')}
   for(const node of parsed.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal'))node.remove();
   // Keep styles in document order; omit unrelated head elements and external resources.
   for(const style of parsed.head.querySelectorAll('style'))document.head.append(document.importNode(style,true));
   for(const a of parsed.body.attributes)if(['class','id','style','dir'].includes(a.name))document.body.setAttribute(a.name,a.value);
   document.body.replaceChildren(...Array.from(parsed.body.childNodes).map(n=>document.importNode(n,true)));
-  installImageAssignments();
+  installImageAssignments();installAudioAssignments();
   // All supported scripts run after the body has been installed. Async/defer/module parity is out of scope.
   for(const {name,code} of scripts){const script=document.createElement('script');script.textContent=code+'\n//# sourceURL=wspro-'+name.replace(/[^a-zA-Z0-9_.\/-]/g,'_');document.body.append(script)}
   if(fragment)document.getElementById(fragment)?.scrollIntoView();
