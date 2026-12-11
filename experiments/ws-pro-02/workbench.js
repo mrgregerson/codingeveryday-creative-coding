@@ -73,25 +73,27 @@ function renderSidebar(){const host=$('sidebar-content');$('sidebar-title').text
 
 async function openLearnSample(id,solution=false){
  if(busy)return;busy=true;
- try{const project=buildLearnProject(id,solution);await verifyProjectImages(project);if(!canDiscard())return;clearProjectMessage();loadProject(project,null,null);baseline='';learnId=id;learnSolution=solution;learnStep=0;learnCompleted=new Set();updateDirty();activity='learn';if(expandedPreview){expandedPreview=null;syncExpandPreview()}sidebar=true;view='split';renderSidebar();applyLayout();$('project-message').textContent='Sample opened as an editable unsaved copy. Run when ready; Save As to keep your work.';note('Opened Learn sample: '+name)}
+ try{const project=buildLearnProject(id,solution);await verifyProjectImages(project);if(!canDiscard())return;clearProjectMessage();loadProject(project,null,null);baseline='';learnId=id;learnSolution=solution;learnStep=0;learnCompleted=new Set();updateDirty();activity='learn';if(expandedPreview){expandedPreview=null;syncExpandPreview()}sidebar=true;view='split';renderSidebar();applyLayout();scrollToActiveLearn();$('project-message').textContent='Sample opened as an editable unsaved copy. Run when ready; Save As to keep your work.';note('Opened Learn sample: '+name)}
  catch(e){projectError(e)}finally{busy=false}
 }
+function scrollToActiveLearn(){requestAnimationFrame(()=>{if(activity!=='learn'||!sidebar)return;const host=$('sidebar-content'),guide=host.querySelector('.learn-guide');if(guide)host.scrollTop=0})}
 function renderLearn(host){
  host.append(text('h3','SAMPLE PROJECTS'),text('p','Explore a working website, follow the guided activities and make it your own. Each sample opens as a new editable copy. Save your current work before switching.'));
  const lesson=LEARN_SAMPLES.find(s=>s.id===learnId);
  if(lesson){
  const guide=document.createElement('section');guide.className='learn-guide';const steps=learnSolution&&lesson.solutionSteps?lesson.solutionSteps:lesson.steps;
- guide.append(text('h3',lesson.title+(learnSolution?' — Repaired':'')),text('p',learnSolution?'Compare the repaired code with your saved workshop copy.':'Guided activities · '+learnCompleted.size+' of '+steps.length+' checked'));
+ const header=document.createElement('header');header.className='learn-active-header';header.append(text('span','ACTIVE PROJECT'),text('h3',lesson.title+(learnSolution?' — Repaired':'')),text('p','Guided activities · '+learnCompleted.size+' of '+steps.length+' checked'));
+ const progress=document.createElement('progress');progress.max=steps.length;progress.value=learnCompleted.size;progress.setAttribute('aria-label','Guided activities checked');header.append(progress);guide.append(header);if(learnSolution)guide.append(text('p','Compare the repaired code with your saved workshop copy.'));
  const step=steps[learnStep];guide.append(text('h4',(learnStep+1)+'. '+step.title),text('p',step.task),text('strong','Expected result'),text('p',step.expect));
  const actions=document.createElement('div');actions.className='learn-actions';
  const open=button('Open '+step.file,()=>{if(models.has(step.file)){showFile(step.file);if(view==='preview')setView('split')}});open.disabled=!models.has(step.file);
- const prev=button('Previous',()=>{learnStep--;renderSidebar()});prev.disabled=learnStep===0;
- const next=button('Next',()=>{learnStep++;renderSidebar()});next.disabled=learnStep>=steps.length-1;
- const mark=button(learnCompleted.has(learnStep)?'Uncheck step':'Mark step checked',()=>{if(learnCompleted.has(learnStep))learnCompleted.delete(learnStep);else learnCompleted.add(learnStep);renderSidebar()});
+ const prev=button('Previous',()=>{learnStep--;renderSidebar();scrollToActiveLearn()});prev.disabled=learnStep===0;
+ const next=button('Next',()=>{learnStep++;renderSidebar();scrollToActiveLearn()});next.disabled=learnStep>=steps.length-1;
+ const mark=button(learnCompleted.has(learnStep)?'Uncheck step':'Mark step checked',()=>{if(learnCompleted.has(learnStep))learnCompleted.delete(learnStep);else learnCompleted.add(learnStep);renderSidebar();scrollToActiveLearn()});
  actions.append(open,button('Run website',()=>runPreview()),prev,next,mark);guide.append(actions,text('small','Step checks are self-reported and temporary; they are not automatic grades. Reopening a saved project does not restore lesson progress.'));
- host.append(guide);
+ host.prepend(guide);
  }
- for(const item of LEARN_SAMPLES){const card=document.createElement('section');card.className='learn-card';card.append(text('h3',item.title),text('small',item.level),text('p',item.description),text('p',item.focus.join(' · ')),button('Open '+item.title.slice(5),()=>openLearnSample(item.id),'learn-open'));if(item.hasSolution)card.append(button('Open repaired Debugging Workshop',()=>openLearnSample(item.id,true),'learn-open'));host.append(card)}
+ for(const item of LEARN_SAMPLES){const card=document.createElement('section');card.className='learn-card';if(item.id===learnId){card.classList.add('learn-current');card.append(text('span',learnSolution?'ACTIVE — REPAIRED VERSION':'ACTIVE PROJECT'))}card.append(text('h3',item.title),text('small',item.level),text('p',item.description),text('p',item.focus.join(' · ')),button('Open '+item.title.slice(5),()=>openLearnSample(item.id),'learn-open'));if(item.hasSolution)card.append(button('Open repaired Debugging Workshop',()=>openLearnSample(item.id,true),'learn-open'));host.append(card)}
  host.append(button('Keyboard help',()=>commands.help()));
 }
 
