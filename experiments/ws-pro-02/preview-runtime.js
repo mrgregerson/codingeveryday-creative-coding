@@ -1,4 +1,5 @@
 // A disposable, opaque-origin preview. Not a hardened runtime or a full virtual web server.
+import {validateImages} from './media-codec.js';
 export const PREVIEW_CSP="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; worker-src 'none'";
 const encode=v=>JSON.stringify(v).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 export function snapshot(files){
@@ -28,7 +29,7 @@ export function resolvePage(href,files,from='index.html'){
  if(fragment.length>240||/[\u0000-\u001f\u007f]/.test(fragment))return null;
  return {path:name,fragment};
 }
-function boot(files,token,resolve,page,fragment){
+function boot(files,token,resolve,page,fragment,assets){
  const nativeSend=parent.postMessage.bind(parent);let count=0;
  function send(kind,message){if(count++>=100)return;try{nativeSend({wspro:token,kind,message:String(message).slice(0,1500)},'*')}catch{}}
  function printable(x){try{return typeof x==='string'?x:JSON.stringify(x)??String(x)}catch{return String(x)}}
@@ -57,6 +58,16 @@ function boot(files,token,resolve,page,fragment){
    if(rel==='stylesheet'){const name=resolve(href,files,page);if(name&&/\.css$/i.test(name)){const style=parsed.createElement('style');style.textContent=files[name];if(node.media)style.media=node.media;node.replaceWith(style);continue}send('warn','Missing or unsupported stylesheet: '+href)}
    node.remove();
   }
+  for(const node of parsed.querySelectorAll('img')){
+   const src=node.getAttribute('src');
+   if(node.hasAttribute('srcset')){node.removeAttribute('srcset');send('warn','Image srcset is not supported in this preview.')}
+   if(src!==null&&!/^data:image\/(png|jpeg|gif|webp);base64,/i.test(src)){
+    const path=resolve(src,assets,page),asset=path&&assets[path];
+    if(asset)node.setAttribute('src','data:'+asset.mime+';base64,'+asset.base64);
+    else{node.removeAttribute('src');send('warn','Missing or unsupported local image: '+src)}
+   }
+  }
+  for(const node of parsed.querySelectorAll('picture source[srcset]'))node.removeAttribute('srcset');
   for(const node of parsed.querySelectorAll('base,meta[http-equiv],iframe,frame,object,embed,portal'))node.remove();
   // Keep styles in document order; omit unrelated head elements and external resources.
   for(const style of parsed.head.querySelectorAll('style'))document.head.append(document.importNode(style,true));
@@ -68,19 +79,19 @@ function boot(files,token,resolve,page,fragment){
   send('ready','Preview initialized.');
  }catch(e){send('error',String(e))}
 }
-export function makePreview(files,token,page='index.html',fragment=''){
- return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveLocal.toString()+','+encode(page)+','+encode(fragment)+');<\/script></body></html>';
+export function makePreview(files,token,page='index.html',fragment='',assets={}){
+ return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveLocal.toString()+','+encode(page)+',' +encode(fragment)+','+encode(assets)+');<\/script></body></html>';
 }
 export function createPreview(host,onMessage,onLocation=()=>{}){
- let frame=null,token='',timer=null,received=0,data=null,history=[],position=-1;
+ let frame=null,token='',timer=null,received=0,data=null,images={},history=[],position=-1;
  function removeFrame(){clearTimeout(timer);timer=null;const old=frame;frame=null;token='';if(old)old.remove();host.replaceChildren()}
  function notify(){onLocation({route:history[position]||null,canBack:position>0,canForward:position>=0&&position<history.length-1})}
- function stop(){removeFrame();data=null;history=[];position=-1;notify()}
+ function stop(){removeFrame();data=null;images={};history=[];position=-1;notify()}
  function show(){
   const route=history[position];removeFrame();token=crypto.randomUUID();received=0;let loads=0;
   const current=document.createElement('iframe');frame=current;current.title='Website output';current.setAttribute('sandbox','allow-scripts');current.setAttribute('referrerpolicy','no-referrer');current.setAttribute('allow',"camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'");
   current.addEventListener('load',()=>{if(frame===current&&++loads>1){stop();onMessage('error','Preview navigated away; stopped.')}});
-  current.srcdoc=makePreview(data,token,route.path,route.fragment);host.append(current);notify();timer=setTimeout(()=>{if(frame===current)onMessage('warn','No ready signal. Stop or reload the preview if needed.')},8000);
+  current.srcdoc=makePreview(data,token,route.path,route.fragment,images);host.append(current);notify();timer=setTimeout(()=>{if(frame===current)onMessage('warn','No ready signal. Stop or reload the preview if needed.')},8000);
  }
  function navigate(route){history=history.slice(0,position+1);history.push(route);if(history.length>100)history.shift();position=history.length-1;show()}
  function receive(e){
@@ -90,8 +101,8 @@ export function createPreview(host,onMessage,onLocation=()=>{}){
   if(d.kind==='ready'){clearTimeout(timer);timer=null}onMessage(d.kind,d.message.slice(0,1500));
  }
  window.addEventListener('message',receive);
- return {run(files,page='index.html'){
+ return {run(files,page='index.html',assets={}){
   const next=snapshot(files);if(!Object.hasOwn(next,page)||!/\.html?$/i.test(page))throw Error('Choose an existing HTML page to preview.');
-  data=next;history=[{path:page,fragment:''}];position=0;show();
+  validateImages(Object.entries(assets).map(([path,asset])=>({path,asset})));images=Object.fromEntries(Object.entries(assets).map(([path,asset])=>[path,{...asset}]));data=next;history=[{path:page,fragment:''}];position=0;show();
  },home(){if(data)navigate({path:'index.html',fragment:''})},back(){if(position>0){position--;show()}},forward(){if(position<history.length-1){position++;show()}},stop,dispose(){stop();window.removeEventListener('message',receive)}};
 }
