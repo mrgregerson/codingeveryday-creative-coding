@@ -1,0 +1,61 @@
+name: WS-PRO-06D.1 real browser transfer
+on:
+  push:
+    branches: [experiment/ws-pro-06d1-web-transfer]
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-06d1-web-transfer.yml']
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 850783ff2ed4eab0757a509f11dbd7a028418b00
+          path: regular-studio-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate format contracts
+        run: node --test project-store.test.mjs regular-web-compatibility.test.mjs
+      - name: Build exact Pro candidate
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
+          npm run build
+          node prepare-hosting.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Transfer actual downloaded files across distinct origins
+        run: |
+          npm run preview > server.log 2>&1 &
+          python3 -m http.server 4174 --bind 127.0.0.1 --directory ../../regular-studio-source/studio > web-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
+          node regular-web-transfer-test.mjs
+          python3 - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          src=json.loads(Path('06d1-regular.cedweb.json').read_text())['files']
+          for name in ['06d1-regular-source.zip','06d1-pro.zip']:
+              with zipfile.ZipFile(name) as z:
+                  assert z.testzip() is None
+                  for path, text in src.items():
+                      assert z.read(path)==text.encode('utf-8'), (name,path)
+          print('Both actual downloaded ZIPs preserve all three source files byte-for-byte.')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ws-pro-06d1-transfer-evidence
+          path: |
+            experiments/ws-pro-02/06d1-*
+            experiments/ws-pro-02/server.log
+            experiments/ws-pro-02/web-server.log
