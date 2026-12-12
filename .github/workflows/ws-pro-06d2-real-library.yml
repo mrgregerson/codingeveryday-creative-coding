@@ -1,0 +1,63 @@
+name: WS-PRO-06D.2B real library transfer
+on:
+  push:
+    branches: [experiment/ws-pro-06d2-image-transfer]
+    paths: ['experiments/ws-pro-02/real-library-transfer-test.mjs', '.github/workflows/ws-pro-06d2-real-library.yml']
+permissions:
+  contents: read
+jobs:
+  real-library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 850783ff2ed4eab0757a509f11dbd7a028418b00
+          path: regular-studio-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build pinned regular Studio with verified library
+        working-directory: regular-studio-source/studio
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          git diff --exit-code -- package-lock.json
+      - name: Build Pro
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          node prepare-hosting.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Real catalog transfer and independent ZIP byte check
+        run: |
+          npm run preview > server.log 2>&1 &
+          python3 -m http.server 4174 --bind 127.0.0.1 --directory ../../regular-studio-source/studio/dist > web-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
+          node real-library-transfer-test.mjs
+          python3 - <<'PY'
+          import json,zipfile,pathlib,hashlib
+          entry=json.loads(pathlib.Path('06d2-real-catalog.json').read_text())
+          source=json.loads(pathlib.Path('06d2-real.cedweb.json').read_text())['files']
+          with zipfile.ZipFile('06d2-real-pro.zip') as z:
+              assert z.testzip() is None
+              assert hashlib.sha256(z.read(entry['projectPath'])).hexdigest()==entry['sha256']
+              for p,s in source.items(): assert z.read(p)==s.encode()
+              assert b'Kenney' in z.read('ASSET-CREDITS.txt')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ws-pro-06d2-real-library-evidence
+          path: |
+            experiments/ws-pro-02/06d2-real-*
+            experiments/ws-pro-02/server.log
+            experiments/ws-pro-02/web-server.log
