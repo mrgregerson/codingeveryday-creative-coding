@@ -1,0 +1,52 @@
+name: WS-PRO-06D.2 image transfer
+on:
+  push:
+    branches: [experiment/ws-pro-06d2-image-transfer]
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-06d2-image-transfer.yml']
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Format and media contracts
+        run: node --test project-store.test.mjs project-tree.test.mjs media-codec.test.mjs media-project.test.mjs legacy-image-transfer.test.mjs
+      - name: Reproduce build
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
+          npm run build
+          node prepare-hosting.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Browser transfer and existing media regression
+        run: |
+          npm run preview > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node legacy-image-transfer-browser-test.mjs
+          node media-browser-test.mjs
+          python3 - <<'PY'
+          import json,zipfile,pathlib
+          with zipfile.ZipFile('06d2-export.zip') as z:
+              assert z.testzip() is None
+              assert z.read('assets/runner/player.png')==pathlib.Path('06d2-original.png').read_bytes()
+              for p,s in json.loads(pathlib.Path('06d2-source.json').read_text()).items():
+                  assert z.read(p)==s.encode()
+              assert b'Kenney' in z.read('ASSET-CREDITS.txt')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ws-pro-06d2-transfer-evidence
+          path: |
+            experiments/ws-pro-02/06d2-*
+            experiments/ws-pro-02/media-report.json
+            experiments/ws-pro-02/server.log
