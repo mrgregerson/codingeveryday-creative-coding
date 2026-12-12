@@ -22,3 +22,5 @@ Save is local to the browser profile and origin, not cloud synchronization. JSON
 Node 22, npm ci --ignore-scripts --no-audit --no-fund, npm run build, node prepare-hosting.mjs, npm run preview. The GitHub Actions workflows run the actual strict unit/browser regression and package evidence. Do not infer full device compatibility, privacy/security certification or school approval from a successful build. See PORTABLE-TEST.md for current capability boundaries.
 
 Security and privacy: see PRIVACY-AND-SAFE-USE.md and Help > Privacy and safe use. This is a limited source audit and pilot, not school approval.
+
+Accessibility review: see ACCESSIBILITY-REVIEW.md. Real browser zoom, assistive technology and managed-device review remain required.
