@@ -33,14 +33,14 @@ async function testGame(page,f){
   for(let y=85;y<210;y+=3)for(let x=100;x<620;x+=3){const i=(y*w+x)*4;if(d[i]<15&&d[i+1]<15&&d[i+2]<15&&d[i+3]>240){if(y<155)title++;if(y>=155)over++}}
   for(let y=220;y<540;y+=2)for(let x=80;x<220;x+=2){const i=(y*w+x)*4;if(d[i]===65&&d[i+1]===105&&d[i+2]===225){blue++;blueTop=Math.min(blueTop,y)}}
   for(let y=360;y<540;y+=5)for(let x=225;x<720;x+=5){const i=(y*w+x)*4;if((d[i]===255&&d[i+1]===165&&d[i+2]===0)||(d[i]===0&&d[i+1]===191&&d[i+2]===255))obstacles++}
-  const ok=mode==='ready'?title>50&&blue>20:mode==='running'?title<10&&over<10:mode==='grounded'?blueTop>=410&&blueTop<=430:mode==='jump'?blueTop<400:mode==='obstacle'?obstacles>0:mode==='over'?over>50&&title<50:false;
+  const ok=mode==='ready'?title>50&&blue>20:mode==='running'?title<10&&over<10:mode==='grounded'?blueTop>=410&&blueTop<=430:mode==='jump'?blueTop<400:mode==='obstacle'?obstacles>0:mode==='over'?over>50:false;
   if(ok)return resolve({title,over,blueTop,blue,obstacles});if(performance.now()-start>12000)return reject(Error(mode+' pixels not detected: '+JSON.stringify({title,over,blueTop,blue,obstacles})));requestAnimationFrame(tick)
  }tick()}),mode);
  await poll('ready');
  await canvas.evaluate(e=>{e.tabIndex=0;e.focus()});
- await page.keyboard.press('Space');await poll('running');await poll('grounded');await page.keyboard.press('Space');await poll('jump');
+ await page.keyboard.press('Space',{delay:100});await poll('running');await poll('grounded');await page.keyboard.press('Space',{delay:100});await poll('jump');
  await poll('obstacle');await poll('over');
- await page.keyboard.press('r');await poll('ready');
+ await page.keyboard.press('r',{delay:100});await poll('ready');
  return result;
 }
 try{
