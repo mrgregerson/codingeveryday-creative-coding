@@ -150,3 +150,6 @@
 .learn-guide .learn-navigation{border-top:1px solid var(--border);padding-top:7px}
 .learn-guide .learn-instruction[data-instruction=expect]{border-left:2px solid var(--focus);padding-left:6px}
 .learn-guide .learn-comparison h4{font-size:14px;font-weight:750;line-height:1.3;color:var(--focus);margin:4px 0 6px}
+
+/* Responsive recovery manager. */
+#recovery-capacity{font-weight:700;color:var(--focus);border:1px solid var(--border);padding:8px;border-radius:4px}#recovery-list .recovery-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0}#recovery-list .recovery-details{display:flex;flex-direction:column;gap:3px;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}#recovery-list .recovery-details small{color:var(--muted)}.recovery-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#recovery-feedback{min-height:1em;color:var(--text)}#recovery-dialog button:disabled{opacity:.5;cursor:not-allowed}
