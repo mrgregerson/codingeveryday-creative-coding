@@ -153,3 +153,6 @@
 
 /* Responsive recovery manager. */
 #recovery-capacity{font-weight:700;color:var(--focus);border:1px solid var(--border);padding:8px;border-radius:4px}#recovery-list .recovery-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0}#recovery-list .recovery-details{display:flex;flex-direction:column;gap:3px;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}#recovery-list .recovery-details small{color:var(--muted)}.recovery-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#recovery-feedback{min-height:1em;color:var(--text)}#recovery-dialog button:disabled{opacity:.5;cursor:not-allowed}
+
+/* Concise, on-demand saving guidance without changing the Welcome layout. */
+#saving-help-dialog{width:min(640px,94vw);max-width:94vw;max-height:88dvh;overflow:auto;line-height:1.45}#saving-help-dialog h2{margin:0 0 12px}#saving-help-dialog h3{font-size:15px}#saving-help-dialog button{border-color:var(--border)}.saving-help-options{margin:12px 0}.saving-help-options dt{font-weight:700;color:var(--focus);margin:10px 0 3px}.saving-help-options dd{margin:0 0 8px;overflow-wrap:anywhere}#saving-help-dialog ol{padding-left:22px}#saving-help-dialog li{margin:4px 0}
