@@ -192,6 +192,7 @@ jobs:
           npm run preview > server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node backup-guidance-test.mjs
+          node recovery-management-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -201,5 +202,6 @@ jobs:
             experiments/ws-pro-02/recovery-management-report.json
             experiments/ws-pro-02/backup-guidance-report.json
             experiments/ws-pro-02/05b2-*.png
+            experiments/ws-pro-02/05b1-*.png
             experiments/ws-pro-02/server.log
           if-no-files-found: warn
