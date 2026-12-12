@@ -1,0 +1,61 @@
+name: WS-PRO-06D.3B direct HTML import
+on:
+  push:
+    branches: [experiment/ws-pro-06d3b-html-import]
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-06d3b-html-import.yml']
+permissions:
+  contents: read
+jobs:
+  canvas-portability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: experiments/ws-pro-02
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 850783ff2ed4eab0757a509f11dbd7a028418b00
+          path: regular-studio-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build pinned regular Studio with verified library
+        working-directory: regular-studio-source/studio
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          git diff --exit-code -- package-lock.json
+      - name: HTML and existing project-format contracts
+        run: node --test html-import.test.mjs project-store.test.mjs legacy-image-transfer.test.mjs
+      - name: Build Pro
+        run: |
+          echo '0c6c4a09d77f5f1d3ba9549f6d4ac650104245fa8df7c84d1b68e3ca6727810d  package-lock.json' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          node prepare-hosting.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Canvas export, offline and Pro preview
+        run: |
+          npm run preview > server.log 2>&1 &
+          python3 -m http.server 4174 --bind 127.0.0.1 --directory ../../regular-studio-source/studio/dist > web-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
+          node canvas-html-import-test.mjs
+          python3 - <<'PY'
+          import zipfile,pathlib
+          with zipfile.ZipFile('06d3-pro.zip') as z:
+              assert z.testzip() is None
+              assert z.read('index.html')==pathlib.Path('06d3-runnable.html').read_bytes()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ws-pro-06d3b-html-import-evidence
+          path: |
+            experiments/ws-pro-02/06d3-*
+            experiments/ws-pro-02/server.log
+            experiments/ws-pro-02/web-server.log
