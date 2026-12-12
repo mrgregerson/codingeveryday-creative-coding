@@ -1,6 +1,6 @@
 # CodingEveryday Web Studio Professional
 
-A browser-based development workbench for HTML, CSS and JavaScript learning, with Monaco editing, project Explorer, preview, diagnostics and six guided learning modules. Development pilot; use only trusted code and disposable test data.
+A browser-based development workbench for HTML, CSS and JavaScript learning, with Monaco editing, project Explorer, preview, diagnostics and seven guided learning modules (six featured on Welcome). Development pilot; use only trusted code and disposable test data.
 
 ## Get started
 
@@ -24,3 +24,5 @@ Node 22, npm ci --ignore-scripts --no-audit --no-fund, npm run build, node prepa
 Security and privacy: see PRIVACY-AND-SAFE-USE.md and Help > Privacy and safe use. This is a limited source audit and pilot, not school approval.
 
 Accessibility review: see ACCESSIBILITY-REVIEW.md. Real browser zoom, assistive technology and managed-device review remain required.
+
+Learning expansion: Parabolic String Art, available in the full Learn library. See LEARNING-EXPANSION.md.

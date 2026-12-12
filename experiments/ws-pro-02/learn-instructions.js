@@ -222,6 +222,44 @@ const content={
       "Create a new portfolio page, verify its links and export the finished website for use outside the Studio."
     ]
   },
+  "stringart": {
+  "trace-line": [
+    "Connect coordinates to a straight line.",
+    "Which endpoints does the first segment connect?",
+    "Open js/pattern.js. Find addLine, the two axis calls and the loop that runs once. Click Run. Trace x1, y1, x2 and y2 in the line call.",
+    "One green segment joins two dark reference axes.",
+    "How do four coordinates describe a segment?"
+  ],
+  "build-loop": [
+    "Use a loop to repeat a drawing instruction.",
+    "How many segments will count = 12 create?",
+    "In the for loop change i <= 1 to i <= count. Leave const partner = i; unchanged. Click Run and compare the lines.",
+    "Twelve straight, parallel segments appear.",
+    "Why do same-number pairs produce parallel lines?"
+  ],
+  "reverse-pairing": [
+    "Use complementary endpoint pairs to create a curved envelope.",
+    "What happens when the first point pairs with the last?",
+    "Replace const partner = i; with const partner = count + 1 - i; exactly. Click Run. Compare the first, middle and last segments.",
+    "Twelve straight segments form the appearance of a curved envelope.",
+    "Why does reversing the pairing change the slope?"
+  ],
+  "slider-event": [
+    "Use an input event to recompute the pattern.",
+    "What must happen when the slider changes?",
+    "Insert slider.addEventListener(\"input\", draw); on its own line immediately before the final draw(); call. Click Run and move Number of segments to 4 and 32.",
+    "The drawing and segment label update immediately; old lines are replaced.",
+    "Why pass draw without parentheses to addEventListener?"
+  ],
+  "customize-save": [
+    "Personalize a design and preserve editable source.",
+    "Which file changes color without changing the math?",
+    "Find the .thread rule in style.css. Change its stroke from #286a57 to a color you choose. Run and check the slider. Mark checked, Save As and download a JSON backup. Use View completed example to compare.",
+    "The new color appears; the slider works and your editable project retains progress.",
+    "Explain the difference between starter, intermediate edits and completed example.",
+    "Change thread width or a bounded positive slider range, predict the effect and test it."
+  ]
+},
   "repaired": {
     "compare-html": [
       "Identify the specific differences between broken and repaired HTML.",

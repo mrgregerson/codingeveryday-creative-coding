@@ -6,7 +6,8 @@ const catalog=Object.freeze({
  quiz:['predict-answer','event-handler','console','change-question','test-error'],
  exhibit:['explore-exhibit','sound-formats','try-video','import-replacement','export-exhibit'],
  debug:['predict-errors','repair-html','repair-js','inspect-compare'],
- portable:['second-page','organize-files','save-reopen','recover-copy','export-import']
+ portable:['second-page','organize-files','save-reopen','recover-copy','export-import'],
+ stringart:["trace-line","build-loop","reverse-pairing","slider-event","customize-save"]
 });
 const repaired=['compare-html','compare-js','inspect-explain'];
 export function learningSteps(lesson,solution=false){

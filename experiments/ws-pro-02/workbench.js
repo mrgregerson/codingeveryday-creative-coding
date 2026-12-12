@@ -326,7 +326,7 @@ function initWelcome(){
  $('welcome-close').onclick=()=>hideWelcome(true);$('welcome-continue').onclick=()=>hideWelcome(true);$('welcome-startup').onchange=e=>setWelcomePreference(e.target.checked);
  $('welcome-templates-toggle').onclick=()=>{const h=$('welcome-templates');h.hidden=!h.hidden;$('welcome-templates-toggle').setAttribute('aria-expanded',String(!h.hidden))};
  for(const [id,label] of templates)$('welcome-templates').append(button(label,()=>openWelcomeTemplate(id,label)));
- for(const lesson of LEARN_SAMPLES){const b=button('',()=>openLearnSample(lesson.id));const level=text('span',lesson.level),desc=text('span',lesson.level+' · '+lesson.description);level.className='welcome-level';level.setAttribute('aria-hidden','true');desc.className='welcome-description';b.title=lesson.description;b.append(text('strong',lesson.title),level,desc);$('welcome-lessons').append(b)}
+ for(const lesson of LEARN_SAMPLES.slice(0,6)){const b=button('',()=>openLearnSample(lesson.id));const level=text('span',lesson.level),desc=text('span',lesson.level+' · '+lesson.description);level.className='welcome-level';level.setAttribute('aria-hidden','true');desc.className='welcome-description';b.title=lesson.description;b.append(text('strong',lesson.title),level,desc);$('welcome-lessons').append(b)}
  for(const b of document.querySelectorAll('[data-launch]'))b.onclick=()=>b.dataset.launch==='recovery'?openRecovery(b):b.dataset.launch==='openproject'?openProjects(b):b.dataset.launch==='help'?openScopeHelp(b):commands[b.dataset.launch]();
  for(const b of document.querySelectorAll('[data-preset]'))b.onclick=()=>applyWelcomePreset(b.dataset.preset);
 }
