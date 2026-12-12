@@ -156,3 +156,6 @@
 
 /* Concise, on-demand saving guidance without changing the Welcome layout. */
 #saving-help-dialog{width:min(640px,94vw);max-width:94vw;max-height:88dvh;overflow:auto;line-height:1.45}#saving-help-dialog h2{margin:0 0 12px}#saving-help-dialog h3{font-size:15px}#saving-help-dialog button{border-color:var(--border)}.saving-help-options{margin:12px 0}.saving-help-options dt{font-weight:700;color:var(--focus);margin:10px 0 3px}.saving-help-options dd{margin:0 0 8px;overflow-wrap:anywhere}#saving-help-dialog ol{padding-left:22px}#saving-help-dialog li{margin:4px 0}
+
+/* Readable scoped reference help; no workspace layout changes. */
+#help-dialog{width:min(690px,94vw);max-width:94vw;max-height:88dvh;overflow:auto;line-height:1.45}#help-dialog h2{margin:0 0 12px}#help-dialog h3{font-size:15px;margin:14px 0 5px;color:var(--focus)}#help-dialog p{margin:5px 0 10px;overflow-wrap:anywhere}#help-dialog a{color:var(--focus)}#help-dialog button{border-color:var(--border)}
