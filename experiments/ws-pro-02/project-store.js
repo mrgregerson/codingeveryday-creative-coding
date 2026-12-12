@@ -1,5 +1,5 @@
 import {ProjectTree,validatePath} from './project-tree.js';
-import {decodeImage,validateImages} from './media-codec.js';
+import {decodeImage,encodeImage,validateImages} from './media-codec.js';
 import {validateLearning} from './learning-progress.js';
 export const FORMAT='ced-web-pro',VERSION=2,MAX_BACKUP=8_000_000;
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
@@ -33,10 +33,33 @@ export function importProject(raw){
  if(!plain(raw))throw Error('Invalid project document.');
  if(Object.hasOwn(raw,'format'))return validateProject(raw);
  if(Object.hasOwn(raw,'projectId')||Object.hasOwn(raw,'version')){
-  // Only the old free-creation profile can be migrated without discarding guided progress or assets.
-  if(raw.version!==2||raw.projectId!=='web-blank'||!plain(raw.files)||Object.keys(raw.assets??{}).length||Object.keys(raw.notes??{}).length||Object.keys(raw.tested??{}).length||raw.lesson!==0)throw Error('This older Studio project contains unsupported data or guided progress. Keep the original backup and use regular Web Studio.');
+  // Only free-creation websites can migrate without discarding guided progress.
+  if(raw.version!==2||raw.projectId!=='web-blank'||!plain(raw.files)||!plain(raw.notes??{})||!plain(raw.tested??{})||Object.keys(raw.notes??{}).length||Object.keys(raw.tested??{}).length||raw.lesson!==0)throw Error('This older Studio project contains unsupported data or guided progress. Keep the original backup and use regular Web Studio.');
   if(!['index.html','style.css','script.js'].every(p=>typeof raw.files[p]==='string'))throw Error('Incomplete legacy website.');
-  return fromSourceMap(raw.files,raw.name);
+  const assets=raw.assets===undefined?{}:raw.assets;
+  if(!plain(assets))throw Error('Invalid legacy project assets. Keep the original backup.');
+  const pairs=Object.entries(assets);
+  if(!pairs.length)return fromSourceMap(raw.files,raw.name);
+  if(pairs.length>60)throw Error('Legacy project image count exceeds 60.');
+  const project=fromSourceMap(raw.files,raw.name),tree=ProjectTree.restore(project.entries),images=new Map();
+  let total=0;
+  for(const [path,data] of pairs){
+   if(path.length>180||!/^assets\/(?:[a-z0-9][a-z0-9_-]*\/)*[a-z0-9][a-z0-9_-]*\.png$/.test(path)||typeof data!=='string'||data.length>1_400_000||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(data))throw Error('Invalid legacy project PNG: '+path);
+   total+=data.length;if(total>2_000_000)throw Error('Legacy project image budget exceeds 2 MB.');
+   const base64=data.slice(22);if(base64.length%4!==0)throw Error('Invalid legacy PNG encoding: '+path);
+   const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+   if(bytes.length<45)throw Error('Invalid legacy PNG: '+path);
+   const asset=encodeImage(path,bytes),view=new DataView(bytes.buffer),w=view.getUint32(16),h=view.getUint32(20);
+   if(asset.base64!==base64||w<1||h<1||w>512||h>512)throw Error('Invalid legacy PNG encoding or dimensions: '+path);
+   const parts=path.split('/');for(let i=1;i<parts.length;i++){const dir=parts.slice(0,i).join('/');if(!tree.get(dir))tree.create(dir,'folder');else if(tree.get(dir).kind!=='folder')throw Error('Legacy asset conflicts with source folder: '+dir)}
+   tree.create(path,'file');images.set(path,asset);
+  }
+  // Preserve exact learner source. Credit text is a new, explicitly identified file.
+  let credit='ASSET-CREDITS.txt',n=1;while(tree.entries().some(e=>e.path.toLowerCase()===credit.toLowerCase()))credit='ASSET-CREDITS-Web-Studio-'+(n++)+'.txt';
+  tree.create(credit,'file');
+  const creditText='Imported from regular CodingEveryday Web Studio.\nBuilt-in library artwork: Kenney (CC0 1.0), https://kenney.nl/assets\nFor any other imported artwork, retain and verify its original attribution and license.\n';
+  const source=new Map(project.entries.filter(e=>e.kind==='file').map(e=>[e.path,e.text]));
+  return validateProject({...project,version:3,entries:tree.entries().map(e=>e.kind==='folder'?e:images.has(e.path)?{...e,asset:images.get(e.path)}:{...e,text:e.path===credit?creditText:source.get(e.path)})});
  }
  return fromSourceMap(raw);
 }
