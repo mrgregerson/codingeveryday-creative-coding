@@ -26,3 +26,5 @@ Security and privacy: see PRIVACY-AND-SAFE-USE.md and Help > Privacy and safe us
 Accessibility review: see ACCESSIBILITY-REVIEW.md. Real browser zoom, assistive technology and managed-device review remain required.
 
 Learning expansion: Parabolic String Art, available in the full Learn library. See LEARNING-EXPANSION.md.
+
+Construction lesson authoring: see CONSTRUCTION-LESSON-TEMPLATE.md for optional before/after reference snippets and validation.

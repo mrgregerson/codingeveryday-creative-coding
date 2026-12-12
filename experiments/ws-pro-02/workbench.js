@@ -7,6 +7,7 @@ import {diagnoseProject} from './project-diagnostics.js';
 import {LEARN_SAMPLES,buildLearnProject} from './learn-samples.js';
 import {learningSteps,startLearning,LEARNING_VERSION} from './learning-progress.js';
 import {activityInstruction} from './learn-instructions.js';
+import {constructionCheckpoint} from './construction-checkpoints.js';
 import {LOG_LIMIT,filterLogs,explainDiagnostic} from './debug-console.js';
 import {ProjectTree,languageFor} from './project-tree.js';
 import {FORMAT,VERSION,MAX_BACKUP,projectName,validateProject,fromSourceMap,importProject,contentSignature,projectStore} from './project-store.js';
@@ -96,7 +97,18 @@ function renderLearn(host){
  const guide=document.createElement('section');guide.className='learn-guide';const steps=learnSolution&&lesson.solutionSteps?lesson.solutionSteps:lesson.steps;
  const header=document.createElement('header');header.className='learn-active-header';header.append(text('span','ACTIVE PROJECT'),text('h3',lesson.title+(learnSolution?' — Repaired':'')),text('p','Guided activities · '+learnCompleted.size+' of '+steps.length+' checked'));
  const progress=document.createElement('progress');progress.max=steps.length;progress.value=learnCompleted.size;progress.setAttribute('aria-label','Guided activities checked');header.append(progress);guide.append(header);if(learnSolution)guide.append(text('p','Compare the repaired code with your saved workshop copy.'));
- const step=steps[learnStep],stepKey=learningSteps(learnId,learnSolution)[learnStep],instruction=activityInstruction(learnId,learnSolution,stepKey);const activityHeading=text('h4',(learnStep+1)+'. '+step.title);activityHeading.tabIndex=-1;guide.append(activityHeading);const section=(label,value,key)=>{const group=document.createElement('div');group.className='learn-instruction';group.dataset.instruction=key;group.append(text('h5',label),text('p',value));guide.append(group)};section('Learning objective',instruction.objective,'objective');section('Predict',instruction.predict,'predict');section('Locate and do',instruction.task,'task');section('Expected result',instruction.expect,'expect');
+ const step=steps[learnStep],stepKey=learningSteps(learnId,learnSolution)[learnStep],instruction=activityInstruction(learnId,learnSolution,stepKey);const activityHeading=text('h4',(learnStep+1)+'. '+step.title);activityHeading.tabIndex=-1;guide.append(activityHeading);const section=(label,value,key)=>{const group=document.createElement('div');group.className='learn-instruction';group.dataset.instruction=key;group.append(text('h5',label),text('p',value));guide.append(group)};section('Learning objective',instruction.objective,'objective');section('Predict',instruction.predict,'predict');section('Locate and do',instruction.task,'task');
+ const checkpoint=constructionCheckpoint(learnId,learnSolution,stepKey);
+ if(checkpoint){
+  const block=document.createElement('section');block.className='learn-code-checkpoint';block.dataset.checkpoint=stepKey;
+  block.append(text('h5',checkpoint.kind==='observe'?'Locate this code':'Code change'),text('p',checkpoint.note));
+  const snippet=(label,value,kind)=>{const part=document.createElement('div');part.dataset.snippet=kind;part.append(text('h6',label));const pre=document.createElement('pre');pre.append(text('code',value));part.append(pre);return part};
+  block.append(snippet(checkpoint.kind==='observe'?'Find':'Before',checkpoint.before,'before'));
+  if(checkpoint.after)block.append(snippet(checkpoint.kind==='choice'?'Example choice':'After',checkpoint.after,'after'));
+  block.append(text('small','Reference only. Make your own edits in the source editor, then Run.'));
+  guide.append(block);
+ }
+ section('Expected result',instruction.expect,'expect');
  const actions=document.createElement('div');actions.className='learn-actions';
  const target=tree.entries().find(n=>n.id===learnTargets[stepKey]&&models.has(n.path));const path=target?.path;const open=button('Open '+(path||step.file),()=>{if(path&&models.has(path)){showFile(path);if(view==='preview')setView('split')}});open.disabled=!path;if(!path)guide.append(text('small','The original activity file was removed. Use Explorer to locate or recreate your work.'));
  const prev=button('Previous',event=>{if(busy)return;learnStep--;updateDirty();refreshLearnAfterAction(event,'navigate')});prev.disabled=learnStep===0;

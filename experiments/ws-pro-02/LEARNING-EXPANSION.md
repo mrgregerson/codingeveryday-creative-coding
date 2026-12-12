@@ -7,3 +7,6 @@ Seven modules in full Learn library, six featured Welcome tiles preserved to pro
 Suggested roadmap: 06B reusable construction-lesson template (prediction, exact edit, test, reflection, extension); 06C additional creative math/data/interactivity modules based on feedback; 06D teacher facilitation, backup and publishing guidance; 06E catalog discovery review as module count grows. Proposed, not yet committed features.
 
 Acceptance: all prior regression, 37 guided activity scaffolds including repaired variant, seven validated samples and completed references, independent five-step actual editing/preview test, slider endpoints, completed comparison, named save and JSON round-trip. Human learning and managed-device evidence remain separate. No public promotion before strict checks and live review.
+
+## 06B — Construction lesson framework
+Reusable authoring contract and optional plain-text before/after examples implemented for String Art. See CONSTRUCTION-LESSON-TEMPLATE.md. No additional lesson or storage change; stable IDs unchanged. 06C additional creative modules next.
