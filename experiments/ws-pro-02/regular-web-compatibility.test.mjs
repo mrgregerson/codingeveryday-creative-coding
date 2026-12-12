@@ -1,0 +1,15 @@
+// WS-PRO-06D: synthetic copies of regular Web Studio v2 export format, not student records.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {importProject} from './project-store.js';
+const files={'index.html':'<!doctype html><html lang="en"><head><link rel="stylesheet" href="style.css"></head><body><h1>Runner showcase</h1><script src="script.js"></script></body></html>','style.css':'h1 {color: teal;}\n','script.js':'document.querySelector("h1").textContent="Ready";\n'};
+const plain={version:2,projectId:'web-blank',id:'fixture-web-plain',name:'Runner showcase',lesson:0,active:'script.js',files,notes:{},tested:{}};
+const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6foAAAAASUVORK5CYII=';
+const image={...plain,id:'fixture-web-image',files:{...files,'index.html':'<img src="assets/test.png" alt="Test"><script src="script.js"></script>','style.css':'body{background-image:url(assets/test.png)}','script.js':'const img=new Image();img.src=assetURL("assets/test.png");'},assets:{'assets/test.png':png}};
+const canvas={...plain,projectId:'endless-runner-canvas',id:'fixture-canvas',name:'Canvas runner',lesson:1,active:'main.ts',files:{'index.html':'<canvas id="screen"></canvas>','style.css':'canvas{display:block}','main.ts':'const c = document.getElementById("screen") as HTMLCanvasElement;\nconst score: number = 0;'},notes:{1:'Keep my changes'},tested:{1:true}};
+const phaser={...canvas,projectId:'endless-runner-phaser',id:'fixture-phaser',name:'Phaser runner',files:{'index.html':'<div id="app"></div>','style.css':'#app{width:100%}','main.ts':'const config: Phaser.Types.Core.GameConfig = {type: Phaser.CANVAS, parent:"app"};\nnew Phaser.Game(config);'}};
+const snapshot=x=>JSON.stringify(x);
+test('regular v2 free website preserves all source text and name, leaves original untouched',()=>{const before=snapshot(plain),p=importProject(plain);assert.equal(p.name,plain.name);assert.deepEqual(Object.fromEntries(p.entries.filter(e=>e.kind==='file').map(e=>[e.path,e.text])),files);assert.equal(snapshot(plain),before);assert.equal(p.workspace.active,'index.html');});
+for(const [name,fixture] of [['image-bearing website',image],['Canvas TypeScript runner',canvas],['Phaser TypeScript runner',phaser],['guided metadata on free website',{...plain,notes:{0:'keep'},tested:{0:true}}]])test(name+' rejects explicitly without mutating original',()=>{const before=snapshot(fixture);assert.throws(()=>importProject(fixture),/unsupported data or guided progress/i);assert.equal(snapshot(fixture),before);});
+test('raw source-map route retains TypeScript as text, not proof of runtime support',()=>{const p=importProject(canvas.files);assert.equal(p.entries.find(e=>e.path==='main.ts').text,canvas.files['main.ts']);});
+test('unsafe path and incomplete website are rejected',()=>{assert.throws(()=>importProject({...plain,files:{...files,'../bad.js':'bad'}}));assert.throws(()=>importProject({...plain,files:{'index.html':''}}),/Incomplete/);});
