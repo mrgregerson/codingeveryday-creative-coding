@@ -159,3 +159,6 @@
 
 /* Readable scoped reference help; no workspace layout changes. */
 #help-dialog{width:min(690px,94vw);max-width:94vw;max-height:88dvh;overflow:auto;line-height:1.45}#help-dialog h2{margin:0 0 12px}#help-dialog h3{font-size:15px;margin:14px 0 5px;color:var(--focus)}#help-dialog p{margin:5px 0 10px;overflow-wrap:anywhere}#help-dialog a{color:var(--focus)}#help-dialog button{border-color:var(--border)}
+
+/* Privacy help uses the same compact responsive reference layout. */
+#privacy-help-dialog{width:min(640px,94vw);max-width:94vw;max-height:88dvh;overflow:auto;line-height:1.45}#privacy-help-dialog h2{margin:0 0 12px}#privacy-help-dialog h3{font-size:15px;margin:14px 0 5px;color:var(--focus)}#privacy-help-dialog p{margin:5px 0 10px;overflow-wrap:anywhere}#privacy-help-dialog button{border-color:var(--border)}

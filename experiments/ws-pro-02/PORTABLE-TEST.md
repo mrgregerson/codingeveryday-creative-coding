@@ -51,3 +51,5 @@ Run creates a new snapshot; Stop removes the preview. Multi-page local navigatio
 ## Testing and release
 
 For source development: from this directory use Node 22, npm ci --ignore-scripts --no-audit --no-fund, npm run build, then node prepare-hosting.mjs to reproduce the hosted layout in dist. Serve with npm run preview. See the scoped GitHub Actions acceptance workflows for actual regression commands, evidence and package checks. A passing Chromium workflow is not classroom certification. The development publishing branch remains a pilot.
+
+For student privacy, data flows and residual execution risks, see Help > Privacy and safe use and the hosted PRIVACY-AND-SAFE-USE.md. Do not assume school approval or complete security isolation.
