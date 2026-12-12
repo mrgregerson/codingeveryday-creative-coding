@@ -19,6 +19,8 @@ const route=async expected=>{await page.waitForFunction(p=>document.querySelecto
 const heading=async name=>frame().getByRole('heading',{name,exact:true}).waitFor();
 try{
  await page.goto(base+'/');await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');
+ // Legacy fixture is explicitly selected; the production default is blank.
+ await page.locator('.menubar summary').filter({hasText:/^File$/}).click();await page.locator('.menubar details[open] [data-command="reset"]').click();await page.waitForFunction(()=>document.querySelector('.project-title').textContent==='School Club');
  await check('Legacy sample and hosted root still run',async()=>{await run();await heading('Maker Club');await frame().getByRole('button',{name:'Join'}).click();await frame().getByRole('button',{name:'Welcome!'}).waitFor();await route('index.html')});
  await check('Import does not run; root navigation and nested assets work',async()=>{
   await page.locator('#import-file').setInputFiles({name:'multi.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(source))});

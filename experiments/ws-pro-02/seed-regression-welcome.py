@@ -2,7 +2,7 @@
 No test assertions or production files are changed. Welcome has its own unseeded suite."""
 import pathlib,re
 for path in pathlib.Path('.').glob('*test.mjs'):
-    if path.name == 'welcome-browser-test.mjs': continue
+    if path.name in ('welcome-browser-test.mjs','blank-startup-test.mjs'): continue
     source=path.read_text()
     match=re.search(r'await (\w+)\.goto\(',source)
     if not match: continue

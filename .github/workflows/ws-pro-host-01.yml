@@ -29,7 +29,7 @@ jobs:
           cat dist/release.json
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Verify root URL opens Workbench and runs sample
+      - name: Verify root URL opens blank Workbench and explicitly runs sample
         run: |
           npm run preview > server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
@@ -54,6 +54,11 @@ jobs:
             console.log('Code Pro SVG favicon verified: '+href);
             await page.locator('#welcome-workspace').waitFor();
             await page.getByRole('button',{name:'Close Welcome'}).click();
+            assert.equal(await page.locator('.project-title').innerText(),'Untitled website');
+            assert.equal(await page.locator('.stage').count(),0);
+            assert.equal(await page.locator('#preview-host iframe').count(),0);
+            await page.locator('.menubar summary').filter({hasText:/^File$/}).click();
+            await page.locator('.menubar details[open] [data-command="reset"]').click();
             await page.locator('#preview-pane [data-command=run]').click();
             const frame=page.frameLocator('#preview-host iframe');
             await frame.getByRole('heading',{name:'Maker Club'}).waitFor();

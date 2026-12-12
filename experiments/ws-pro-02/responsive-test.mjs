@@ -34,7 +34,7 @@ try{
   await page.locator('#preview-device').selectOption('fit');const n=await page.locator('#preview-host').evaluate(e=>e.clientWidth);await width(n);
  });
  await check('Device preference restored after reload',async()=>{
-  await page.locator('#preview-device').selectOption('tablet');await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');assert.equal(await page.locator('#preview-device').inputValue(),'tablet');await run();await frame().getByRole('heading',{name:'Maker Club'}).waitFor();await width(768);await page.screenshot({path:'responsive-tablet.png'});
+  await page.locator('#preview-device').selectOption('tablet');await page.reload();await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');assert.equal(await page.locator('#preview-device').inputValue(),'tablet');assert.equal(await page.locator('.project-title').textContent(),'Untitled website');await run();await frame().locator('body').waitFor();assert.equal(await frame().locator('h1').count(),0);await width(768);await page.screenshot({path:'responsive-tablet.png'});
  });
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.unexpected,[]);
 }catch(e){report.failure=String(e);process.exitCode=1;await page.screenshot({path:'responsive-failure.png'}).catch(()=>{})}

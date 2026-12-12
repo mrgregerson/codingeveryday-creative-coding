@@ -1,10 +1,10 @@
 # CodingEveryday Web Studio Professional
 
-A browser-based development workbench for HTML, CSS and JavaScript learning, with Monaco editing, project Explorer, preview, diagnostics and seven guided learning modules (six featured on Welcome). Development pilot; use only trusted code and disposable test data.
+A browser-based creation workbench for HTML, CSS and JavaScript, with Monaco editing, project Explorer, preview, diagnostics and seven guided learning modules (six featured on Welcome). Development pilot; use only trusted code and disposable test data.
 
 ## Get started
 
-Open the hosted Workbench or serve the tested application package as described in PORTABLE-TEST.md. Use Welcome to start a website or a guided lesson, then edit, Run, inspect the result and save. The Help menu contains Keyboard help and scope plus Saving and backups.
+Open the hosted Workbench or serve the tested application package as described in PORTABLE-TEST.md. Start with the blank HTML/CSS/JavaScript workspace, or use optional Welcome templates, saved projects and examples. Edit, Run, inspect and save. Welcome startup preference is retained. The Help menu contains Keyboard help and scope plus Saving and backups.
 
 ## Storage and sharing
 
@@ -28,3 +28,5 @@ Accessibility review: see ACCESSIBILITY-REVIEW.md. Real browser zoom, assistive 
 Learning expansion: Parabolic String Art, available in the full Learn library. See LEARNING-EXPANSION.md.
 
 Construction lesson authoring: see CONSTRUCTION-LESSON-TEMPLATE.md for optional before/after reference snippets and validation.
+
+Release polish: initial and New Project starters share blank-project.js; School Club is an explicit sample. The visible development title-bar label is removed, but release metadata and Help retain the current development-pilot scope and safety limitations. No school approval or account/sync change.
