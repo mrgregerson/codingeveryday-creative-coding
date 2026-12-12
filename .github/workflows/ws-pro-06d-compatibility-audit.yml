@@ -1,0 +1,17 @@
+name: WS-PRO-06D format compatibility audit
+on:
+  push:
+    branches: [experiment/ws-pro-06d-compatibility-audit]
+    paths: ['experiments/ws-pro-02/**', '.github/workflows/ws-pro-06d-compatibility-audit.yml']
+permissions:
+  contents: read
+jobs:
+  format-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test experiments/ws-pro-02/project-store.test.mjs experiments/ws-pro-02/regular-web-compatibility.test.mjs
