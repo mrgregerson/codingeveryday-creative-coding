@@ -2,6 +2,10 @@
 
 Development pilot only. Not approved for general classroom use. Use trusted code and disposable projects; do not use actual student personal data during testing. Real school-managed devices, network policies, accessibility and educator approval remain outstanding.
 
+## On-demand help
+
+Open Help > How do I…? to search nine local task guides: starting a website, linking files/images, troubleshooting, saving/recovery, moving regular Web Studio projects, Canvas and Phaser transfer, exporting/publishing, and supported limits. These are optional instructions, not lessons or automatic edits. Help opens over the current workspace without modifying or running projects, and requires no external service. Existing keyboard, privacy, saving and guided learning resources remain available.
+
 ## Choose the right file
 
 - **Application test package:** the complete tested Workbench build (including its bundled editor assets and notices). Extract it to a new folder and serve it over HTTP; this is not a learner's exported website.
@@ -15,7 +19,7 @@ Development pilot only. Not approved for general classroom use. Use trusted code
 
 File > Import standalone HTML opens a trusted local .html or .htm file as an unsaved project with the exact UTF-8 source in index.html. No code runs on import. Existing 250,000-character text limit and 1 MB input byte ceiling apply. A single file does not bring along separate CSS, JavaScript, media or remote dependencies. Use a website ZIP for multi-file projects. For a compiled Canvas runner, keep the original regular Studio .cedweb.json with TypeScript and learning progress; the imported HTML is a runnable artifact, not that original guided project. Preview remains subject to the existing sandbox and runtime restrictions.
 
-## Managed Phaser dependency (candidate)
+## Managed Phaser dependency
 
 File > Import Phaser game HTML converts the supported asset-free regular Web Studio Phaser 3.90.0 standalone HTML export (up to 2 MB) to editable index.html, style.css and game.js plus a managed vendor/phaser.min.js reference and original MIT notice. The original compiled JS and CSS are retained; explicit HTML file links are added. Keep the original .cedweb.json and standalone HTML; TypeScript and guided progress are not migrated. The engine reference is read-only in the editor; Run and website ZIP use the exact locally hosted engine after SHA-256 verification. A project JSON backup stores the small reference, not the engine; reconnect to Pro to resolve it. Website ZIP includes the exact engine bytes and license and can run offline separately. Reimport recognizes only the exact engine at the managed path; corrupt or unknown engines fail before replacing the project. Image-bearing Phaser exports and arbitrary libraries are not supported by this importer. Ordinary HTML, text, media and archive limits remain unchanged except the exact pinned runtime ZIP entry. The existing preview restrictions and trusted-code caveats remain.
 
