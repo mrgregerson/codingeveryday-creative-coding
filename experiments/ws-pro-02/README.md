@@ -4,7 +4,7 @@ A browser-based creation workbench for HTML, CSS and JavaScript, with Monaco edi
 
 ## Get started
 
-Open the hosted Workbench or serve the tested application package as described in PORTABLE-TEST.md. Start with the blank HTML/CSS/JavaScript workspace, or use optional Welcome templates, saved projects and examples. Edit, Run, inspect and save. Welcome startup preference is retained. The Help menu contains Keyboard help and scope plus Saving and backups.
+Open the hosted Workbench or serve the tested application package as described in PORTABLE-TEST.md. Start with the blank HTML/CSS/JavaScript workspace, or use optional Welcome templates, saved projects and examples. Edit, Run, inspect and save. Welcome startup preference is retained. The Help menu contains How do I…? (searchable on-demand task guides), Keyboard help and scope, Saving and backups, Privacy and safe use, and Learning resources.
 
 ## Storage and sharing
 
