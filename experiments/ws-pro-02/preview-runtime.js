@@ -1,4 +1,5 @@
 // A disposable, opaque-origin preview. Not a hardened runtime or a full virtual web server.
+import {usesPhaser,requirePhaserLicense,PHASER_PATH,verifiedPhaserText} from './managed-phaser.js';
 import {validateImages} from './media-codec.js';
 import {rewriteCssImages,rewriteSrcset} from './image-references.js';
 import {normalizeLocation} from './debug-console.js';
@@ -183,8 +184,8 @@ export function createPreview(host,onMessage,onLocation=()=>{},onInspection=()=>
   if(d.kind==='ready'){clearTimeout(timer);timer=null}onMessage(d.kind,d.message.slice(0,1500),normalizeLocation(d.location,data),history[position]?.path||null);
  }
  window.addEventListener('message',receive);
- return {run(files,page='index.html',assets={}){
-  const next=snapshot(files);if(!Object.hasOwn(next,page)||!/\.html?$/i.test(page))throw Error('Choose an existing HTML page to preview.');
+ return {run(files,page='index.html',assets={},runtime=null){
+  const next=snapshot(files);if(usesPhaser(next)){requirePhaserLicense(next);next[PHASER_PATH]=verifiedPhaserText(runtime)}if(!Object.hasOwn(next,page)||!/\.html?$/i.test(page))throw Error('Choose an existing HTML page to preview.');
   validateImages(Object.entries(assets).map(([path,asset])=>({path,asset})));images=Object.fromEntries(Object.entries(assets).map(([path,asset])=>[path,{...asset}]));data=next;history=[{path:page,fragment:''}];position=0;show();
  },inspect(action){if(!frame||!['enable','disable','refresh','parent','clear'].includes(action))return false;if(action==='enable')inspectionEnabled=true;else if(action==='disable')inspectionEnabled=false;frame.contentWindow.postMessage({wspro:token,kind:'inspect-command',action},'*');return true},home(){if(data)navigate({path:'index.html',fragment:''})},back(){if(position>0){position--;show()}},forward(){if(position<history.length-1){position++;show()}},stop,dispose(){stop();window.removeEventListener('message',receive)}};
 }
