@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CodingEveryday | Source code</title>
+<style>
+:root{color-scheme:light;--ink:#172b3a;--muted:#465969;--line:#b9c8d2;--blue:#075d9c;--paper:#f4f8fa}
+*{box-sizing:border-box}body{margin:0;background:white;color:var(--ink);font:16px/1.55 system-ui,sans-serif}main{max-width:1050px;padding:1.2rem;margin:auto}h1{margin:.3rem 0;font-size:clamp(1.5rem,4vw,2.3rem)}h2{font-size:1.1rem;margin:.2rem 0}.kicker{font-size:.85rem;font-weight:700;color:var(--blue);letter-spacing:.04em}.muted{color:var(--muted)}a{color:var(--blue)}.panel{padding:1rem;border:1px solid var(--line);border-radius:12px;margin:1rem 0}.row{display:flex;flex-wrap:wrap;align-items:end;gap:.7rem}.field{display:flex;flex-direction:column;gap:.25rem;flex:1 1 220px}label{font-weight:650}select,button,.action{font:inherit;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);padding:.6rem .8rem;min-height:44px}button,.action{cursor:pointer;text-decoration:none;display:inline-block}button:disabled{opacity:.55;cursor:not-allowed}button[aria-pressed=true],.primary{background:var(--blue);border-color:var(--blue);color:white}button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #c47a00;outline-offset:3px}.toolbar{justify-content:space-between;align-items:center}.files{display:flex;flex-wrap:wrap;gap:.3rem}.file-actions{display:flex;flex-wrap:wrap;gap:.5rem}textarea{display:block;width:100%;min-height:18rem;height:clamp(280px,50vh,560px);resize:vertical;margin-top:.7rem;border:1px solid var(--line);border-radius:7px;padding:1rem;background:var(--paper);color:var(--ink);font:14px/1.55 ui-monospace,Consolas,monospace;white-space:pre;tab-size:2}#status{min-height:1.6rem;margin:.6rem 0 0}details{margin-top:.8rem}summary{cursor:pointer;font-weight:650}form{margin:0}small{display:block;margin-top:.6rem}footer{margin-top:1rem;color:var(--muted)}
+</style>
+</head>
+<body><main>
+<div class="kicker">CODINGEVERYDAY · CREATIVE CODING</div>
+<h1 id="title">Project source code</h1>
+<p class="muted">Choose a starter or completed example, then view, copy or download the original files. Make your own editable copy in an approved editor.</p>
+<section class="panel" aria-label="Choose a project">
+<div class="row">
+<div class="field"><label for="project">Project</label><select id="project"></select></div>
+<div class="field"><label for="version">Version</label><select id="version"></select></div>
+<a class="action" id="preview" target="_blank" rel="noopener">Open project preview</a>
+</div>
+</section>
+<section class="panel" aria-label="Source files">
+<div class="row toolbar">
+<div class="files" aria-label="Choose a source file">
+<button type="button" data-file="index.html" aria-pressed="true">HTML</button>
+<button type="button" data-file="style.css" aria-pressed="false">CSS</button>
+<button type="button" data-file="script.js" aria-pressed="false">JavaScript</button>
+</div>
+<div class="file-actions">
+<button id="copy" class="primary" disabled>Copy file</button>
+<button id="download" disabled>Download file</button>
+<button id="zip" disabled>Download ZIP</button>
+</div>
+</div>
+<p><label for="code" id="filename">index.html</label> <span class="muted" id="lines"></span></p>
+<textarea id="code" readonly spellcheck="false" wrap="off" aria-describedby="status"></textarea>
+<p id="status" role="status" aria-live="polite">Loading source files…</p>
+</section>
+<section class="panel" aria-label="Choose an editor">
+<h2>Make your own version</h2>
+<p>Copy the three files into an editor, keeping their exact names. Start with the starter and find the TODO in the code; compare with the completed version when needed.</p>
+<div class="row">
+<a class="action" href="https://code.org/en-US/tools/web-lab" target="_blank" rel="noopener">Open Web Lab</a>
+<form id="pen" action="https://codepen.io/cpe/pen/define/" method="POST" target="_blank" rel="noopener"><input type="hidden" name="data" id="penData"><button id="penButton" disabled>Open in CodePen (trial)</button></form>
+</div>
+<small class="muted">Web Lab: create a project in the new HTML/CSS/JavaScript editor and paste each file; recommended for ages 13+. CodePen: sends the selected example to an external editor only when you click; prefill is experimental, accounts and school approval may be needed. Do not include personal or student information. Saving may make a Pen public.</small>
+<details><summary>Work offline instead</summary><p>Download the ZIP, extract it into a folder, and open index.html in a browser. Edit the three files using a text editor, save, and refresh the browser. Some browser storage or download features can behave differently when opened directly from disk.</p></details>
+</section>
+<footer><a href="../" target="_blank" rel="noopener">All web project previews</a> · <a href="https://codingeveryday.com/more-creative-coding/" target="_blank" rel="noopener">Teaching resources</a></footer>
+</main>
+<script>
+"use strict";
+const catalog = {
+ "code-garden":"Code Garden",
+ "keyboard-climb":"Keyboard Climb",
+ "balloon-drift":"Balloon Drift",
+ "meteor-shield":"Meteor Shield",
+ "sort-and-send":"Sort & Send",
+ "memory-match":"Memory Match",
+ "character-check":"Character Check",
+ "mini-typing-lesson":"Mini Typing Lesson",
+ "reusable-learning-application":"Reusable Learning Application",
+ "trail-runner":"Trail Runner",
+ "interactive-artifact-explorer":"Interactive Artifact Explorer",
+ "branching-story":"Branching Story",
+ "multilingual-virtual-exhibit":"Multilingual Virtual Exhibit",
+ "waste-tally":"Waste Tally",
+ "investigation-calculator":"Investigation Calculator",
+ "interactive-waste-dashboard":"Interactive Waste Dashboard",
+ "digital-string-art":"Digital String Art",
+ "probability-lab":"Probability Lab",
+ "garden-water-budget":"Garden Water Budget Simulator",
+ "parabolic-string-art":"Parabolic String Art (companion)"
+};
+const versions = {starter:"Starter",complete:"Completed", "jump-and-gravity":"Jump and gravity","collision-and-score":"Collision and score"};
+const names = ["index.html","style.css","script.js"];
+const $ = id => document.getElementById(id);
+const project=$("project"),version=$("version"),code=$("code"),status=$("status");
+let active="index.html",files=null,request=0;
+function option(value,label){const o=document.createElement("option");o.value=value;o.textContent=label;return o;}
+function setVersions(preferred){const allowed=project.value==="trail-runner"?["starter","jump-and-gravity","collision-and-score","complete"]:["starter","complete"];version.replaceChildren(...allowed.map(v=>option(v,versions[v])));version.value=allowed.includes(preferred)?preferred:"starter";}
+function report(message){status.textContent=message;}
+function enable(on){for(const id of ["copy","download","zip"])$(id).disabled=!on;$("penButton").disabled=!on;}
+function render(){for(const b of document.querySelectorAll("[data-file]"))b.setAttribute("aria-pressed",String(b.dataset.file===active));$("filename").textContent=active;code.value=files?files[active]:"";$("lines").textContent=files?("· "+code.value.split(/\r\n|\r|\n/).length+" lines"):"";}
+function address(){return "../"+project.value+"/"+version.value+"/";}
+async function load(){
+ const ticket=++request; files=null;enable(false);render();
+ $("title").textContent=catalog[project.value]+" — source code";
+ $("preview").href=address();
+ const url=new URL(location.href);url.searchParams.set("project",project.value);url.searchParams.set("version",version.value);url.searchParams.set("file",active);try{history.replaceState(null,"",url);}catch{}
+ report("Loading source files…");
+ try{
+  const entries=await Promise.all(names.map(async name=>{
+   const response=await fetch(address()+name,{cache:"no-cache"});
+   if(!response.ok)throw new Error(name+" unavailable (HTTP "+response.status+")");
+   const value=await response.text();
+   if(!value.trim()|| (name!=="index.html" && /^\s*(?:<!doctype html|<html\b)/i.test(value)))throw new Error(name+" is not the expected source file");
+   if(name==="index.html"&&!/<script\b[^>]*src\s*=\s*["'](?:\.\/)?script\.js["']/i.test(value))throw new Error("Unexpected HTML source");
+   return [name,value];
+  }));
+  if(ticket!==request)return;
+  files=Object.fromEntries(entries);render();enable(true);
+  try{$("penData").value=JSON.stringify(penPayload(files));}catch{$("penButton").disabled=true;}
+  report("Ready. These are the original project files.");
+ }catch(e){if(ticket===request){report("Could not load the files. "+e.message+". Try another version or refresh.");}}
+}
+function penPayload(source){
+ const doc=new DOMParser().parseFromString(source["index.html"],"text/html");
+ for(const el of doc.querySelectorAll("link[rel=stylesheet],script[src]")){
+  const value=el.getAttribute("href")||el.getAttribute("src");
+  if(["style.css","./style.css","script.js","./script.js"].includes(value))el.remove();
+ }
+ // CodePen generates its own page shell; original downloads remain unchanged.
+ if(doc.querySelector("script[src],link[rel=stylesheet],img[src],audio[src],video[src],source[src]"))throw new Error("Additional resource requires review");
+ for(const el of doc.head.querySelectorAll("title,meta[charset]"))el.remove();
+ return {title:catalog[project.value]+" — "+versions[version.value],html:doc.body.innerHTML,css:source["style.css"],js:source["script.js"],head:doc.head.innerHTML,html_classes:doc.documentElement.className};
+}
+function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+$("copy").addEventListener("click",async()=>{
+ if(!files)return;
+ const name=active,value=files[name];
+ try{await navigator.clipboard.writeText(value);report(name+" copied.");}
+ catch{code.focus();code.select();report("Text selected. Use Ctrl+C or Command+C to copy.");}
+});
+$("download").addEventListener("click",()=>{if(files){download(new Blob([files[active]],{type:"text/plain;charset=utf-8"}),active);report("Download requested: "+active);}});
+function crc32(bytes){let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;}
+function zipParts(source){
+ const encoder=new TextEncoder(),local=[],central=[];let offset=0,centralSize=0;
+ for(const name of names){
+  const n=encoder.encode(name),data=encoder.encode(source[name]),crc=crc32(data);
+  const l=new Uint8Array(30+n.length),lv=new DataView(l.buffer);
+  lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x800,true);lv.setUint16(12,0x21,true);lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);lv.setUint16(26,n.length,true);l.set(n,30);
+  const c=new Uint8Array(46+n.length),cv=new DataView(c.buffer);
+  cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x800,true);cv.setUint16(14,0x21,true);cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,n.length,true);cv.setUint32(42,offset,true);c.set(n,46);
+  local.push(l,data);central.push(c);offset+=l.length+data.length;centralSize+=c.length;
+ }
+ const e=new Uint8Array(22),v=new DataView(e.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,names.length,true);v.setUint16(10,names.length,true);v.setUint32(12,centralSize,true);v.setUint32(16,offset,true);
+ return [...local,...central,e];
+}
+$("zip").addEventListener("click",()=>{if(files){download(new Blob(zipParts(files),{type:"application/zip"}),project.value+"-"+version.value+".zip");report("ZIP download requested.");}});
+$("pen").addEventListener("submit",event=>{if(!files||$("penButton").disabled)event.preventDefault();});
+for(const b of document.querySelectorAll("[data-file]"))b.addEventListener("click",()=>{active=b.dataset.file;render();const u=new URL(location.href);u.searchParams.set("file",active);try{history.replaceState(null,"",u);}catch{}});
+project.addEventListener("change",()=>{setVersions("starter");load();});version.addEventListener("change",load);
+for(const [slug,label] of Object.entries(catalog))project.append(option(slug,label));
+const params=new URLSearchParams(location.search);
+project.value=Object.hasOwn(catalog,params.get("project"))?params.get("project"):"code-garden";
+setVersions(params.get("version"));if(names.includes(params.get("file")))active=params.get("file");load();
+</script>
+</body></html>
