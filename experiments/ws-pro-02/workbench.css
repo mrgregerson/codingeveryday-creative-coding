@@ -181,3 +181,10 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
 .task-help-note{border-top:1px solid var(--border);padding-top:9px;color:var(--muted)}
 .task-help-actions{display:flex;justify-content:flex-end;padding-top:12px}.task-help-actions button{border-color:var(--border);min-height:36px}
 @media(max-width:600px){.task-help-layout{grid-template-columns:1fr;gap:12px}#task-help-topics{grid-template-columns:1fr 1fr}#task-help-content{border-left:0;border-top:1px solid var(--border);padding:12px 0 0}}
+
+.flask-entry{border:1px solid var(--focus);border-radius:6px;padding:10px;margin:0 0 14px;overflow-wrap:anywhere}
+.flask-entry h3{margin:4px 0;font-size:14px}
+.flask-entry small{color:var(--focus);font-weight:700;letter-spacing:.06em}
+.flask-entry p{font-size:12px;line-height:1.5;margin:5px 0 10px}
+.flask-entry button{border:1px solid var(--border);border-radius:4px;background:var(--blue);color:white;white-space:normal;padding:6px 10px}
+#flask-launch{font-weight:650;margin:0 0 5px}

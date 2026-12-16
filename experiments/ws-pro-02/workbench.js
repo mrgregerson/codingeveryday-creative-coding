@@ -96,7 +96,22 @@ function refreshLearnAfterAction(event,kind){
   control?.focus({preventScroll:true});control?.scrollIntoView({block:'nearest'});
  }
 }
+async function openFlaskLesson(event){
+ const trigger=event.currentTarget;
+ if(busy||trigger.disabled||$('flask-lab'))return;
+ trigger.disabled=true;
+ try{
+  const {openLab}=await import('./flask-lab/panel.js');
+  if(trigger.isConnected&&trigger.getClientRects().length&&!document.querySelector('dialog[open]'))openLab(trigger);
+ }catch{
+  $(welcomeActive?'welcome-message':'project-message').textContent='Could not open the lesson. Reconnect and reload.';
+ }finally{trigger.disabled=false}
+}
 function renderLearn(host){
+ const lab=document.createElement('section');lab.className='flask-entry';
+ lab.append(text('small','MINI LESSON · 5 MIN'),text('h3','Intro to Flask'),text('p','Try a Python web app. Predict what happens when a museum changes its ticket limit.'),button('Open Flask Lab',openFlaskLesson,'flask-open'));
+ host.append(lab);
+
  host.append(text('h3','SAMPLE PROJECTS'),text('p','Explore a working website, follow the guided activities and make it your own. Each sample opens as a new editable copy. Save your current work before switching.'));
  const lesson=LEARN_SAMPLES.find(s=>s.id===learnId);
  if(lesson){
@@ -343,7 +358,7 @@ for(const b of document.querySelectorAll('[data-activity]'))b.onclick=()=>setAct
 for(const b of document.querySelectorAll('[data-panel]'))b.onclick=()=>{panel=b.dataset.panel;if(panel!=='inspector'&&inspectEnabled)toggleInspector(false);renderPanel()};
 document.querySelector('.menubar').addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.open)document.querySelectorAll('.menubar details[open]').forEach(x=>{if(x!==e.target)x.open=false})},true);
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menubar'))document.querySelectorAll('.menubar details[open]').forEach(x=>x.open=false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.menubar details[open]').forEach(x=>x.open=false);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.stopPropagation();if(!document.querySelector('dialog[open]')){if(e.shiftKey)nameDialog('saveas');else saveProject()}}if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();activity='search';sidebar=true;renderSidebar();applyLayout();$('project-search')?.focus()}},true);
+document.addEventListener('keydown',e=>{if($('flask-lab')?.open){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s')e.preventDefault();return}if(e.key==='Escape')document.querySelectorAll('.menubar details[open]').forEach(x=>x.open=false);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.stopPropagation();if(!document.querySelector('dialog[open]')){if(e.shiftKey)nameDialog('saveas');else saveProject()}}if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();activity='search';sidebar=true;renderSidebar();applyLayout();$('project-search')?.focus()}},true);
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 function grip(id,property,measure,min,max,axis,sign){const el=$(id);const apply=v=>{const n=Math.round(Math.max(min,Math.min(max(),v)));wb.style.setProperty(property,n+'px');el.setAttribute('aria-valuenow',String(n));editor.layout()};el.setAttribute('aria-valuemin',String(min));el.setAttribute('aria-valuemax',String(max()));el.setAttribute('aria-valuenow',String(Math.round(measure())));el.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();el.setPointerCapture(e.pointerId);const start=axis==='x'?e.clientX:e.clientY,value=measure();const move=a=>apply(value+sign*((axis==='x'?a.clientX:a.clientY)-start));const finish=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',finish);el.removeEventListener('pointercancel',finish)};el.addEventListener('pointermove',move);el.addEventListener('pointerup',finish);el.addEventListener('pointercancel',finish)});el.addEventListener('keydown',e=>{const neg=axis==='x'?'ArrowLeft':'ArrowUp',pos=axis==='x'?'ArrowRight':'ArrowDown';if(e.key===neg||e.key===pos){e.preventDefault();apply(measure()+sign*(e.key===pos?16:-16))}})}
 grip('sidebar-grip','--sidebar-width',()=>$('sidebar').getBoundingClientRect().width,120,()=>Math.max(120,Math.min(420,wb.clientWidth-300)),'x',1);
@@ -360,6 +375,9 @@ const templates=[['club','Multi-page website'],['portable','Portfolio website'],
 async function openWelcomeTemplate(id,label){if(busy)return;busy=true;try{const project=await verifyProjectImages(buildLearnProject(id));if(!canDiscard())return;loadProject({...project,name:label},null,null);baseline='';updateDirty();activity='explorer';sidebar=true;setView('split');renderSidebar();$('project-message').textContent='Template opened as an editable unsaved copy. Run when ready.';note('Opened template '+label)}catch(e){projectError(e);if(welcomeActive)$('welcome-message').textContent=e.message}finally{busy=false}}
 function applyWelcomePreset(preset){if(busy)return;if(expandedPreview){expandedPreview=null;syncExpandPreview()}activity=preset==='learning'?'learn':'explorer';sidebar=true;bottom=preset==='development';view=preset==='development'?'code':'split';if(preset==='development')panel='problems';renderSidebar();applyLayout();renderPanel();hideWelcome(true)}
 function initWelcome(){
+ const lab=button('Intro to Flask · Museum tickets · 5 min',openFlaskLesson,'welcome-link');
+ lab.id='flask-launch';
+ $('welcome-lessons').before(lab);
  $('welcome-close').onclick=()=>hideWelcome(true);$('welcome-continue').onclick=()=>hideWelcome(true);$('welcome-startup').onchange=e=>setWelcomePreference(e.target.checked);
  $('welcome-templates-toggle').onclick=()=>{const h=$('welcome-templates');h.hidden=!h.hidden;$('welcome-templates-toggle').setAttribute('aria-expanded',String(!h.hidden))};
  for(const [id,label] of templates)$('welcome-templates').append(button(label,()=>openWelcomeTemplate(id,label)));
