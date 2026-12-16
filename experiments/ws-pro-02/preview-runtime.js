@@ -77,6 +77,11 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet,col
   return objectUrls.get(path);
  }
  const imageUrl=(raw,from=page)=>mediaUrl(raw,from,'image');
+ if(Object.hasOwn(files,'studio-assets.js'))window.assetURL=path=>{
+   const url=imageUrl(path);
+   if(!url)throw Error('Project asset not found: '+path);
+   return url;
+ };
  const audioUrl=raw=>mediaUrl(raw,page,'audio');const videoUrl=raw=>mediaUrl(raw,page,'video');
  window.addEventListener('pagehide',()=>{for(const url of objectUrls.values())URL.revokeObjectURL(url);objectUrls.clear()},{once:true});
  const embedded=raw=>/^(?:data:image\/(?:png|jpeg|gif|webp);base64,|blob:)/i.test(raw);

@@ -1,3 +1,4 @@
+import {studioCopy} from './studio-copy.js';
 import './workbench.css';
 import {mediaMime,encodeImage,validateImages,verifyDecodedImage,verifyProjectImages,relativeImagePath,MEDIA_FILE_LIMIT} from './media-codec.js';
 import {exportZip,importZip,ZIP_LIMIT} from './project-zip.js';
@@ -54,11 +55,14 @@ import {pollSession} from './poll-host.js';
 const museumSession=pollSession(()=>$('preview-host').querySelector('iframe'),'./museum-sqlite/poll-worker.js');
 async function museumPreview(source,sql){
  const marker='/* SQLite rows */ null';
+ const imported=Object.hasOwn(source,'studio-poll.js');
+ const target=imported?'studio-poll.js':'report.js';
+ if(imported&&sql==='')return {...source,[target]:source[target].replace(marker,'[]')};
  if(!sql?.trim()) throw Error('Open report.sql and enter a SELECT query.');
- if(!source['report.js']?.includes(marker)) throw Error('Restore the SQLite rows marker in report.js to show live results.');
+ if(!source[target]?.includes(marker)) throw Error('Restore the SQLite rows marker in '+target+' to show live results.');
  const rows=await museumSession.run(sql);
  const json=JSON.stringify(rows).replaceAll('<','\\u003c');
- return {...source,'report.js':source['report.js'].replace(marker,()=>json)};
+ return {...source,[target]:source[target].replace(marker,()=>json)};
 }
 let runGeneration=0;
 let flaskPreview;
@@ -174,12 +178,13 @@ function renderLearn(host){
  if(learnId==='museum'){
    const demo=document.createElement('section');
    demo.className='learn-guide';
-   demo.append(text('small','QUICK DEMO · 1 MIN'),text('h3','Museum Picks'),
-     text('p','1. Choose Robotics in Preview and press Vote. Watch it move above Space on a tie.'),
-     text('p','2. In report.sql, change DESC to ASC. Press Run to reverse the order.'),
-     text('p','The form in index.html sends an exhibit ID. SQLite adds one vote. report.js puts the sorted rows in the results list.'));
+   const copied=models.has('studio-poll.js'),codeFile=copied?'script.js':'report.js';
+   demo.append(text('small',copied?'WEB STUDIO COPY':'QUICK DEMO · 1 MIN'),text('h3',copied?name:'Museum Picks'),
+     text('p',copied?'1. Press Run to try your project. A fresh database starts with three sample votes.':'1. Choose Robotics in Preview and press Vote. Watch it move above Space on a tie.'),
+     text('p',copied?'2. Try a different sort in report.sql, then Run. Save As keeps a separate copy in Pro.':'2. In report.sql, change DESC to ASC. Press Run to reverse the order.'),
+     text('p',copied?'Edit the page, style and script yourself. The SQLite connection is in studio-poll.js. Your lesson and notes stay in Web Studio.':'The form in index.html sends an exhibit ID. SQLite adds one vote. report.js puts the sorted rows in the results list.'));
    const tools=document.createElement('div');tools.className='learn-actions';
-   tools.append(button('Show SQL',()=>{const file=tree.entries().find(n=>n.id===learnTargets['read-results']);if(file&&models.has(file.path))showFile(file.path)}),button('Show form',()=>models.has('index.html')&&showFile('index.html')),button('Show code',()=>models.has('report.js')&&showFile('report.js')),button('Reset votes',()=>{museumSession.clear();runPreview()}));
+   tools.append(button('Show SQL',()=>{const file=tree.entries().find(n=>n.id===learnTargets['read-results']);if(file&&models.has(file.path))showFile(file.path)}),button('Show form',()=>models.has('index.html')&&showFile('index.html')),button('Show code',()=>models.has(codeFile)&&showFile(codeFile)),button('Reset votes',()=>{museumSession.clear();runPreview()}));
    const more=text('p','For the full build, open Web Studio → Learn → SQLite.');
    demo.append(tools,text('small','Sample votes last for this project session. Website ZIP shows the starting tally.'),more);
    host.prepend(demo);
@@ -273,7 +278,7 @@ async function deleteSaved(record){if(busy||!confirm('Delete the saved copy of '
 $('saved-close').onclick=()=>{if(!busy)$('saved-dialog').close()};
 $('saved-dialog').addEventListener('keydown',e=>cycleDialog(e,$('saved-dialog'),$('saved-dialog-title')));
 $('saved-dialog').addEventListener('close',()=>{const target=savedReturnFocus;savedReturnFocus=null;if(target?.isConnected&&target.getClientRects().length)target.focus({preventScroll:true});else document.querySelector('.menubar details:first-child summary')?.focus({preventScroll:true})});
-async function importFile(file){if(busy||!file)return;busy=true;clearProjectMessage();try{if(file.size>MAX_BACKUP)throw Error('Project backup exceeds 8 MB.');const raw=JSON.parse(await file.text()),legacyImages=raw?.projectId==='web-blank'&&raw?.assets&&Object.keys(raw.assets).length>0;const data=await verifyProjectImages(importProject(raw));if(!canDiscard())return;loadProject(data,null,null);baseline='';updateDirty();note('Imported project as unsaved copy. Run only trusted source.');$('project-message').textContent='Imported as unsaved copy. Save As or download a backup. No imported code has run.'+(legacyImages?' Library PNGs and a credit note were preserved. Use relative image paths; replace regular Studio assetURL(path) calls with ordinary relative paths when needed. Link CSS and JS in HTML.':'')}catch(e){projectError(e)}finally{busy=false;$('import-file').value=''}}
+async function importFile(file){if(busy||!file)return;busy=true;clearProjectMessage();try{if(file.size>MAX_BACKUP)throw Error('Project backup exceeds 8 MB.');const raw=JSON.parse(await file.text()),legacyImages=raw?.projectId==='web-blank'&&raw?.assets&&Object.keys(raw.assets).length>0;const copy=studioCopy(raw);const data=await verifyProjectImages(copy?.project??importProject(raw));if(!canDiscard())return;loadProject(data,null,null);baseline='';updateDirty();note('Imported project as unsaved copy. Run only trusted source.');$('project-message').textContent=copy?.message??'Imported as unsaved copy. Save As or download a backup. No imported code has run.'+(legacyImages?' Library PNGs and a credit note were preserved. Use relative image paths; replace regular Studio assetURL(path) calls with ordinary relative paths when needed. Link CSS and JS in HTML.':'')}catch(e){projectError(e);if(welcomeActive)$('welcome-message').textContent=e.message}finally{busy=false;$('import-file').value=''}}
 $('import-file').onchange=e=>importFile(e.target.files[0]);
 async function downloadWebsiteZip(){try{const project=captureProject(),source=Object.fromEntries(project.entries.filter(n=>n.kind==='file'&&!n.asset).map(n=>[n.path,n.text])),filename=safeFilename(),runtime=usesPhaser(source)?await loadManagedPhaser():null;const bytes=exportZip(project,runtime),url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'})),a=document.createElement('a');a.href=url;a.download=filename+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note('Downloaded standard website ZIP.');$('project-message').textContent=learnId==='museum'?'Website ZIP shows the original tally. Download project backup to keep the editable SQLite demo.':'Website ZIP download requested. Check Downloads. ZIP is for website files; JSON backup retains workspace and learning progress.'}catch(e){projectError(e)}}
 async function importWebsiteZip(file){if(busy||!file)return;busy=true;clearProjectMessage();try{if(file.size>ZIP_LIMIT)throw Error('ZIP archive exceeds 8 MB.');const data=await verifyProjectImages(await importZip(await file.arrayBuffer(),file.name.replace(/\.zip$/i,'').slice(0,80)||'Imported website'));if(!canDiscard())return;loadProject(data,null,null);baseline='';updateDirty();note('Imported website ZIP as unsaved copy. No code has run.');$('project-message').textContent='ZIP imported as unsaved copy. Save As to keep it. No code has run.'}catch(e){projectError(e)}finally{busy=false;$('zip-file').value=''}}
