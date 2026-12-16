@@ -133,19 +133,51 @@ museumTasks.forEach(([title,kind,goal,task,sample,test,find,edit],i)=>{
    tasks:[task,i===9?'Check the page against Query rows.':'Press Run to check your work.'],
    hint:i===9?'The form sends an exhibit ID to SQLite. The SELECT sorts the new tally. JavaScript rebuilds the list.':'Open Compare with completed code and check '+key+'. Switch tabs to review other files.'});
 });
-const isMuseum=(p=project)=>p===museumProfile;
-const museumReview=()=>isMuseum()&&state.lesson<(state.history?.length||0);
+const greetingProfile=GreetingLab.profile;
+const isGreeting=(p=project)=>p===greetingProfile;
+const isCheckedGuide=(p=project)=>p===museumProfile||isGreeting(p);
+function setPath(){
+ if(isGreeting())$('route').value=['/','/about','/hello/Sam'][state.lesson];
+}
+function runGreeting(){
+ if($('run').disabled)return;
+ const n=state.lesson;
+ if(!museumReview()){
+   state.tested[n]=false;
+   persist();
+   museumGate('Check the Flask response in Preview.');
+ }
+ GreetingLab.run(files()['app.py'],(data,result)=>{
+   if(museumReview())return;
+   const name=data.path.match(/^\/hello\/([\w-]+)$/)?.[1];
+   let issue='';
+   if(data.message.trim()==='Welcome!')issue='Replace Welcome! with your own greeting, then Run.';
+   else if((n<1&&data.about)||(n<2&&data.hello))issue='Leave the later routes commented until their lesson.';
+   else if(n===0&&(data.path!=='/'||result.text!==data.message))issue='Run / to check your greeting.';
+   else if(n===1&&(!data.about||data.path!=='/about'||result.text!=='Our museum'))issue='Enable the /about route and Run /about.';
+   else if(n===2&&(!data.about||!data.hello||!name||result.text!=='Hello, '+name+'!'))issue='Keep both routes enabled. Try /hello/Sam.';
+   state.tested[n]=!issue&&result.status==='200 OK';
+   museumGate(issue);
+   persist();
+ });
+}
+$('route').oninput=()=>{
+ if(!isGreeting())return;
+ GreetingLab.stop();
+ $('route-state').textContent='Path changed. Choose Run.';
+};
+const museumReview=()=>isCheckedGuide()&&state.lesson<(state.history?.length||0);
 let museumPoll=null,museumRows=[],museumVote=0;
 const museumBridge="// The Studio runs SQLite outside the preview. Only an exhibit ID crosses over.\nfunction recordVote(id) {\n  return new Promise((resolve, reject) => {\n    if (parent === window) return reject(Error('Open this project in Studio to vote.'));\n    function receive(event) {\n      if (event.source !== parent || event.data?.kind !== 'museum-result') return;\n      window.removeEventListener('message', receive);\n      if (event.data.error) reject(Error(event.data.error));\n      else resolve(event.data.rows);\n    }\n    window.addEventListener('message', receive);\n    parent.postMessage({kind: 'museum-vote', id}, '*');\n  });\n}";
 function museumGate(message){
- if(!isMuseum())return;
+ if(!isCheckedGuide())return;
  const n=state.lesson,review=museumReview(),done=!!state.tested[n];
  $('tested').checked=done;
  $('next').disabled=n===lessons.length-1||!done;
  $('museum-reset').hidden=n<8;
- $('next').textContent=n===9?(done?'Completed ✓':'Final test'):review?'Next step →':'Next lesson →';
+ $('next').textContent=n===lessons.length-1?(done?'Completed ✓':'Final test'):review?'Next step →':'Next lesson →';
  $('code').readOnly=review;
- $('museum-feedback').textContent=review?'Review copy · Next returns to your work.':message||(done?(n===9?'Poll complete!':'Checked. Next lesson is unlocked.'):'Make the edit and press Run.');
+ $('museum-feedback').textContent=review?'Review copy · Next returns to your work.':message||(done?(n===lessons.length-1?(isGreeting()?'All three routes checked!':'Poll complete!'):'Checked. Next lesson is unlocked.'):'Make the edit and press Run.');
 }
 function museumMove(index){
  const old=state.lesson,history=state.history??=[];
@@ -153,7 +185,7 @@ function museumMove(index){
  if(index>history.length){
    if(old!==history.length||!state.tested[old]||index!==old+1)return;
    history.push(clone(state.files));
-   state.files=museumStarter(state.files,index);
+   if(!isGreeting())state.files=museumStarter(state.files,index);
    delete state.pending;
  }else{
    if(old===history.length)state.pending=clone(state.files);
@@ -161,7 +193,7 @@ function museumMove(index){
    if(index===history.length)delete state.pending;
  }
  stop();museumPoll?.clear();
- state.lesson=index;state.active=lessons[index].key;
+ state.lesson=index;state.active=lessons[index].key;setPath();
  render();$('guided-content').scrollTop=0;
  $('guided-content').querySelectorAll('details').forEach(d=>d.open=false);
  $('title').focus({preventScroll:true});
@@ -222,7 +254,7 @@ async function runMuseum(){
    if(!museumPoll){
      const mod=await import('./museum-sqlite/build/poll-host.js');
      if(id!==runGeneration)return;
-     museumPoll=mod.pollSession(()=>isMuseum()?frame:null,'./museum-sqlite/poll-worker.js',(rows,id,count)=>{
+     museumPoll=mod.pollSession(()=>isCheckedGuide()?frame:null,'./museum-sqlite/poll-worker.js',(rows,id,count)=>{
        showMuseumRows(rows);
        museumVote=count;
      });
@@ -240,10 +272,10 @@ async function runMuseum(){
  }catch(e){if(id===runGeneration){museumGate('Check report.sql · '+e.message);status(e.message);}}
 }
 window.addEventListener('message',e=>{
- if(isMuseum()&&frame&&e.source===frame.contentWindow&&e.data?.kind==='museum-check'&&Array.isArray(e.data.items))museumCheck(e.data);
+ if(isCheckedGuide()&&frame&&e.source===frame.contentWindow&&e.data?.kind==='museum-check'&&Array.isArray(e.data.items))museumCheck(e.data);
 });
 
-const profiles=[blankProfile,window.STUDIO_PROJECT,window.STUDIO_PHASER_PROJECT,window.STUDIO_PARABOLIC_PROJECT,museumProfile];
+const profiles=[blankProfile,window.STUDIO_PROJECT,window.STUDIO_PHASER_PROJECT,window.STUDIO_PARABOLIC_PROJECT,museumProfile,greetingProfile];
 
 const levelNumber=(p,i)=>i+1;
 const memory=new Map(),legacyKey='codingeveryday-studio-prototype-01',savedPrefix='codingeveryday.web-studio.v1.';
@@ -258,12 +290,12 @@ let frame=null,runToken='',timer=null,logs=0,escapeTab=false,runGeneration=0,boo
 const validFiles=(f,p)=>f&&p.files.every(k=>Object.hasOwn(f,k)&&typeof f[k]==='string'&&f[k].length<=250000);
 const validIndex=(s,p)=>s&&Number.isInteger(s.lesson)&&s.lesson>=0&&s.lesson<Math.max(1,p.lessons.length)&&p.files.includes(s.active);
 const validNotes=(n,p)=>n&&typeof n==='object'&&Object.keys(n).every(k=>/^\d+$/.test(k)&&Number(k)<p.lessons.length&&typeof n[k]==='string'&&n[k].length<=10000);
-function validate(s,p=project){return (!isMuseum(p)||(s&&Array.isArray(s?.history??[])&&(s.history??[]).length<10&&(s.history??[]).every(f=>validFiles(f,p))&&s.lesson<=(s.history??[]).length&&(s.lesson===(s.history??[]).length||validFiles(s.pending,p))))&&media.valid(s?.assets)&&validIndex(s,p)&&s.version===2&&s.projectId===p.id&&validFiles(s.files,p)&&validNotes(s.notes,p)&&s.tested&&typeof s.tested==='object'&&Object.keys(s.tested).every(k=>/^\d+$/.test(k)&&Number(k)<p.lessons.length&&typeof s.tested[k]==='boolean');}
+function validate(s,p=project){return (!isCheckedGuide(p)||(s&&Array.isArray(s?.history??[])&&(s.history??[]).length<p.lessons.length&&(s.history??[]).every(f=>validFiles(f,p))&&s.lesson<=(s.history??[]).length&&(s.lesson===(s.history??[]).length||validFiles(s.pending,p))))&&media.valid(s?.assets)&&validIndex(s,p)&&s.version===2&&s.projectId===p.id&&validFiles(s.files,p)&&validNotes(s.notes,p)&&s.tested&&typeof s.tested==='object'&&Object.keys(s.tested).every(k=>/^\d+$/.test(k)&&Number(k)<p.lessons.length&&typeof s.tested[k]==='boolean');}
 function normalize(s,p=project){
   if(!validate(s,p))throw Error('Invalid project data.');
   const id=typeof s.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(s.id)?s.id:crypto.randomUUID();
   const name=typeof s.name==='string'&&s.name.trim()?s.name.trim().slice(0,70):p.title.slice(0,70);
-  return {version:2,projectId:p.id,id,name,lesson:s.lesson,active:s.active,files:Object.fromEntries(p.files.map(k=>[k,s.files[k]])),notes:clone(s.notes),...(isMuseum(p)?{history:clone(s.history||[]),...(s.pending?{pending:clone(s.pending)}:{})}:{}),tested:clone(s.tested),...(Object.keys(s.assets||{}).length?{assets:media.normalize(s.assets)}:{})};
+  return {version:2,projectId:p.id,id,name,lesson:s.lesson,active:s.active,files:Object.fromEntries(p.files.map(k=>[k,s.files[k]])),notes:clone(s.notes),...(isCheckedGuide(p)?{history:clone(s.history||[]),...(s.pending?{pending:clone(s.pending)}:{})}:{}),tested:clone(s.tested),...(Object.keys(s.assets||{}).length?{assets:media.normalize(s.assets)}:{})};
 }
 function migrate(s,p=project){if(validate(s,p))return normalize(s,p);if(p.id==='endless-runner-canvas'&&validIndex(s,p)&&s.version===1&&s.work&&validNotes(s.notes,p)&&validFiles(s.work[s.lesson],p))return normalize({...fresh(p),lesson:s.lesson,active:s.active,files:clone(s.work[s.lesson]),notes:clone(s.notes)},p);return null;}
 function recover(p,opening=false){
@@ -281,7 +313,7 @@ function namedProjects(){
   try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key?.startsWith(savedPrefix))continue;try{const raw=JSON.parse(localStorage.getItem(key)),p=profiles.find(x=>x.id===raw?.projectId);if(p&&validate(raw,p)&&key===savedPrefix+raw.id)result.push(normalize(raw,p));}catch{}}}catch{}
   return result.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
 }
-function listSaved(){$('saved-project').replaceChildren(new Option('Select a project',''),...namedProjects().map(p=>new Option(p.name+' — '+(p.projectId==='web-blank'?'Website':p.projectId===museumProfile.id?'SQLite':p.projectId==='endless-runner-phaser'?'Phaser':p.projectId==='endless-runner-canvas'?'Canvas':'Parabolic String Art'),p.id)));}
+function listSaved(){$('saved-project').replaceChildren(new Option('Select a project',''),...namedProjects().map(p=>new Option(p.name+' — '+(p.projectId==='web-blank'?'Website':p.projectId===greetingProfile.id?'Flask':p.projectId===museumProfile.id?'SQLite':p.projectId==='endless-runner-phaser'?'Phaser':p.projectId==='endless-runner-canvas'?'Canvas':'Parabolic String Art'),p.id)));}
 function filename(name){return name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'website';}
 function setProject(p,next,resume=false,clean=true){
   const safe=normalize(next,p);stop();museumPoll?.clear();if(project!==p)viewMode="split";project=p;lessons=p.lessons;keys=p.files;projectId=p.id;storeKey='codingeveryday-studio-prototype-02:'+p.id;autoGuide=resume&&p!==blankProfile;
@@ -292,41 +324,42 @@ function status(t){$('status').textContent=t;}
 function log(t){if(logs++>=100)return;const c=$('console');$('console-empty').hidden=true;c.textContent+=(c.textContent?'\n':'')+String(t).slice(0,1500);c.parentElement.scrollTop=c.parentElement.scrollHeight;}
 function clear(){logs=0;$('console').textContent='';$('console-empty').hidden=false;$('network-log').textContent='';}
 
-function stop(){if(isMuseum()){museumPoll?.stop();showMuseumRows([])}setInspector(false);runGeneration++;clearTimeout(timer);clearTimeout(bootTimer);if(frame){frame.remove();frame=null;}runToken='';$('framehost').textContent='Preview stopped. Press Run to restart.';status('Preview stopped.');}
+function stop(){if(isGreeting())GreetingLab.stop();else if(isCheckedGuide()){museumPoll?.stop();showMuseumRows([])}setInspector(false);runGeneration++;clearTimeout(timer);clearTimeout(bootTimer);if(frame){frame.remove();frame=null;}runToken='';$('framehost').textContent='Preview stopped. Press Run to restart.';status('Preview stopped.');}
 function gutter(){const c=$('code');$('gutter').textContent=Array.from({length:c.value.split('\n').length},(_,i)=>i+1).join('\n');$('gutter').scrollTop=c.scrollTop;const p=c.value.slice(0,c.selectionStart).split('\n');$('position').textContent=`Line ${p.length}, column ${p.at(-1).length+1}`;}
 function renderEditor(){ $('active-file').textContent=state.active; if($('code').value!==files()[state.active])$('code').value=files()[state.active];document.querySelectorAll('[data-file]').forEach(b=>{b.classList.toggle('active',b.dataset.file===state.active);b.setAttribute('aria-pressed',String(b.dataset.file===state.active));});gutter();}
 function diff(before,after){const a=before.split('\n'),b=after.split('\n'),dp=Array.from({length:a.length+1},()=>new Uint32Array(b.length+1));for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);let i=0,j=0,rows=[];while(i<a.length||j<b.length){if(i<a.length&&j<b.length&&a[i]===b[j])rows.push([' ',a[i++],j++]);else if(i<a.length&&(j===b.length||dp[i+1][j]>=dp[i][j+1]))rows.push(['−',a[i++],null]);else rows.push(['+',b[j++],null]);}const el=$('changes');el.replaceChildren(...rows.flatMap((r,k)=>{if(r[0]===' '&&!rows.slice(Math.max(0,k-2),k+3).some(x=>x[0]!==' '))return [];const span=document.createElement('span');span.textContent=r[0]+' '+r[1];span.className=r[0]==='+'?'added':r[0]==='−'?'removed':'context';return [span];}));}
 function renderReference(){if(isFree())return;const l=lessons[state.lesson];$('referenceFile').textContent=state.active;$('solution').textContent=l.complete[state.active];}
 function render(){const free=isFree();$('guided-content').hidden=free;$('current-step').hidden=free;if(free){$('progress').textContent='';renderEditor();return;}const l=lessons[state.lesson];$('progress').textContent=`Lesson ${state.lesson+1} of ${lessons.length}`;$('title').textContent=`${String(levelNumber(project,state.lesson)).padStart(2,'0')} ${l.title}`;$('goal').textContent=l.goal;$('tasks').replaceChildren(...l.tasks.map(t=>{const li=document.createElement('li');li.textContent=t;return li}));$('hint').textContent=l.hint;$('test').textContent=l.test;renderReference();diff(l.start,l.finish);$('reflection').value=state.notes[state.lesson]||'';$('tested').checked=!!state.tested[state.lesson];const end=state.lesson===lessons.length-1;
-  $('find-edit').hidden=!(isMuseum()&&l.find&&!museumReview());
+  $('find-edit').hidden=!(isCheckedGuide()&&l.find&&!museumReview());
 
   $('next').disabled=end;
   $('next').textContent='Next lesson →';
   $('previous').disabled=state.lesson===0;$('current-step').textContent='Guide · '+levelNumber(project,state.lesson)+'/'+lessons.length+' · '+l.title;renderEditor();persist(); 
-  if(isMuseum()){
+  if(isCheckedGuide()){
     $('find-edit').textContent='Find the edit in '+l.key;
     museumGate();
   }
 }
-function select(i){if(isMuseum())return museumMove(i);if(i<0||i>=lessons.length||i===state.lesson)return;state.lesson=i;render();$('guided-content').scrollTop=0;
+function select(i){if(isCheckedGuide())return museumMove(i);if(i<0||i>=lessons.length||i===state.lesson)return;state.lesson=i;render();$('guided-content').scrollTop=0;
   $('guided-content').querySelectorAll('details').forEach(d=>d.open=false);
   $('title').focus({preventScroll:true});status('Lesson changed. Your project code is unchanged.');}
-function update(){if(isMuseum()){
+function update(){if(isCheckedGuide()){
  if(museumReview()){renderEditor();return}
  state.tested[state.lesson]=false;stop();museumGate('Code changed. Run again to check it.');
-}files()[state.active]=$('code').value;gutter();const saved=persist();status(saved?'Tutorial progress saved in this browser.':'Unsaved changes — use Save locally to keep this project.');if(!isMuseum()&&$('auto').checked){clearTimeout(timer);timer=setTimeout(run,650);}}
+}files()[state.active]=$('code').value;gutter();const saved=persist();status(saved?'Tutorial progress saved in this browser.':'Unsaved changes — use Save locally to keep this project.');if(!isCheckedGuide()&&$('auto').checked){clearTimeout(timer);timer=setTimeout(run,650);}}
 function compile(){const f=files(),assets=media.normalize(state.assets);if(isJavaScript())return {html:f[project.html],css:f[project.css],js:f[project.entry],library:'',license:'',assets};if(!window.ts)throw Error('TypeScript compiler not loaded. Extract all files before opening index.html.');const source=ts.createSourceFile(project.entry,f[project.entry],ts.ScriptTarget.ES2020,true);if(ts.isExternalModule(source))throw Error('This prototype supports a single TypeScript script; import/export modules are not yet supported.');const r=ts.transpileModule(f[project.entry],{fileName:project.entry,compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.None},reportDiagnostics:true});const errors=(r.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error);if(errors.length){throw Error(errors.map(d=>{const loc=d.file&&d.start!==undefined?d.file.getLineAndCharacterOfPosition(d.start):null;return `${loc?'Line '+(loc.line+1)+': ':''}${ts.flattenDiagnosticMessageText(d.messageText,' ')}`}).join('\n'));}if(isPhaser()&&!runtime.source)throw Error('Load the approved Phaser library first.');return {html:f[project.html],css:f[project.css],js:r.outputText,library:isPhaser()?runtime.source:'',license:isPhaser()?runtime.license:'',assets};}
 // Payload is encoded as JSON with all literal '<' removed, preventing a user string from closing the trusted script tag.
 const json=v=>JSON.stringify(v).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 function makePage(payload,token=null){const preview=token!==null;const csp=preview?`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">`:'';
 return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${csp}<title>Website preview</title>${Object.keys(payload.assets||{}).length?'<!-- Project library artwork: Kenney, CC0 1.0, https://kenney.nl/assets -->':''}</head><body><script>\n(()=>{const p=${json(payload)}, token=${json(token)};const send=(kind,message)=>{if(token!==null)parent.postMessage({studio:token,kind,message:String(message).slice(0,1500)},'*')};window.addEventListener('error',e=>send('error',e.message||'Runtime error'));window.addEventListener('unhandledrejection',e=>send('error',String(e.reason)));window.addEventListener('securitypolicyviolation',e=>{send('warn','Preview blocked '+e.violatedDirective+' ('+e.blockedURI+')');if(e.violatedDirective==='connect-src'||/^https?:/.test(e.blockedURI))send('network','Blocked '+e.violatedDirective+' ('+e.blockedURI+')');});if(token!==null){let inspecting=false;let outlined=null,previousOutline='';const clearOutline=()=>{if(outlined){outlined.style.outline=previousOutline;outlined=null;}};window.addEventListener('message',e=>{if(e.source!==parent||e.data?.studio!==token||e.data?.kind!=='inspect-mode')return;inspecting=e.data.enabled===true;clearOutline();});document.addEventListener('pointerover',e=>{if(!inspecting||!(e.target instanceof Element))return;clearOutline();outlined=e.target;previousOutline=outlined.style.outline;outlined.style.outline='2px solid #1688e5';},true);document.addEventListener('click',e=>{if(!inspecting||!(e.target instanceof Element))return;e.preventDefault();e.stopImmediatePropagation();const el=e.target,r=el.getBoundingClientRect();send('inspect',el.tagName.toLowerCase()+(el.id?'#'+el.id:'')+(el.getAttribute('class')?' .'+el.getAttribute('class').trim().split(/\\s+/).join('.'):'')+' — '+Math.round(r.width)+' × '+Math.round(r.height)+' px');},true);for(const method of ['log','warn','error']){const old=console[method].bind(console);console[method]=(...args)=>{old(...args);send(method,args.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch{return String(x)}}).join(' '))}}}try{const doc=new DOMParser().parseFromString(p.html,'text/html');document.title=doc.title||'Website preview';for(const node of doc.querySelectorAll('script,base,meta[http-equiv]'))node.remove();const resolvedCSS=(${media.installPreviewAssets.toString()})(doc,p.css,p.assets);document.body.replaceChildren(...Array.from(doc.body.childNodes));const style=document.createElement('style');style.textContent=resolvedCSS;document.head.append(style);if(token!==null&&p.library){const fit=document.createElement('style');fit.textContent='#app{max-width:min(100%,720px,max(100px,calc(100vh - 100px)));}';document.head.append(fit);}if(p.library){const lib=document.createElement('script');lib.textContent=p.library;document.body.append(lib);if(!window.Phaser||Phaser.VERSION!=='3.90.0')throw Error('Phaser 3.90.0 did not initialize.');send('library','Phaser '+Phaser.VERSION+' initialized. Waiting for game canvas.');}const script=document.createElement('script');script.textContent=p.js;document.body.append(script);if(p.library){const start=Date.now();const poll=()=>{if(document.querySelector('canvas')?.width>0){requestAnimationFrame(()=>send('ready','Phaser game canvas created.'));}else if(Date.now()-start>8000){send('error','Phaser loaded but no game canvas was created. Check the console and run Test Phaser engine.');}else setTimeout(poll,100);};poll();}else send('ready','Preview initialized.')}catch(e){send('error',String(e));}})();\n<\/script></body></html>`;}
 async function run(){
-  if(isMuseum())return runMuseum();
+  if(isGreeting())return runGreeting();
+  if(isCheckedGuide())return runMuseum();
 
   runGeneration++;clearTimeout(timer);clearTimeout(bootTimer);clear();if(isPhaser()&&!runtime.source){$('framehost').textContent='Load the approved Phaser library to start the game preview.';status('Phaser library required. Open Phaser library & diagnostics below the preview.');return;}let compiled;try{compiled=compile();log(isJavaScript()?'Running HTML, CSS and JavaScript.':'TypeScript '+ts.version+' — transpiled successfully (syntax check only).');}catch(e){log(e.message);status('Compilation failed; previous preview retained.');setDebug(true);return;}startPreview(compiled);}
 function startPreview(compiled, diagnostic=false){setInspector(false);clearTimeout(bootTimer);if(frame)frame.remove();previewFailed=false;runToken=crypto.getRandomValues(new Uint32Array(4)).join('-');frame=document.createElement('iframe');frame.title=diagnostic?'Phaser engine diagnostic':'Learner game preview';frame.setAttribute('sandbox','allow-scripts');frame.srcdoc=makePage(compiled,runToken);$('framehost').replaceChildren(frame);status(diagnostic?'Testing Phaser without changing your code…':'Starting preview…');bootTimer=setTimeout(()=>{if(!previewFailed){status('Preview did not confirm startup. Inspect console; try Test Phaser engine.');log('No preview-ready signal within 12 seconds.');}},12000);}
 $('smoke').onclick=()=>{if(!runtime.source)return;runGeneration++;clearTimeout(timer);clear();log('Engine diagnostic — learner source unchanged.');startPreview({html:'<html><body><div id="app"></div></body></html>',css:'body{margin:0;background:#edf6f2}#app{width:100%;aspect-ratio:1}',js:`new Phaser.Game({type:Phaser.CANVAS,width:360,height:360,parent:'app',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},audio:{noAudio:true},scene:{create(){this.add.rectangle(180,180,360,360,0x24674d);this.add.text(180,180,'PHASER READY',{fontSize:'24px',color:'white'}).setOrigin(0.5);console.log('Engine test scene created.');}}});`,library:runtime.source,license:runtime.license},true);};
-window.addEventListener('message',e=>{if(!frame||e.source!==frame.contentWindow||!e.data||e.data.studio!==runToken||!['library','ready','log','warn','error','network','inspect'].includes(e.data.kind)||typeof e.data.message!=='string')return;if(e.data.kind==='inspect'){if($('inspect-element').getAttribute('aria-pressed')==='true')$('inspect-status').textContent=e.data.message.slice(0,500);return;}if(e.data.kind==='network'){const n=$('network-log');n.textContent=(n.textContent+e.data.message.slice(0,1500)+'\n').slice(-18000);return;}log(e.data.kind+': '+e.data.message);if(e.data.kind==='error'){previewFailed=true;if(isMuseum()&&!museumReview()){state.tested[state.lesson]=false;museumGate('Check the error in Console, then run again.');persist()}clearTimeout(bootTimer);status('Runtime error — inspect the console.');setDebug(true);}else if(e.data.kind==='ready'){clearTimeout(bootTimer);if(!previewFailed)status(isMuseum()?$('museum-feedback').textContent:'');}else if(e.data.kind==='library'&&!previewFailed)status(e.data.message);});
+window.addEventListener('message',e=>{if(!frame||e.source!==frame.contentWindow||!e.data||e.data.studio!==runToken||!['library','ready','log','warn','error','network','inspect'].includes(e.data.kind)||typeof e.data.message!=='string')return;if(e.data.kind==='inspect'){if($('inspect-element').getAttribute('aria-pressed')==='true')$('inspect-status').textContent=e.data.message.slice(0,500);return;}if(e.data.kind==='network'){const n=$('network-log');n.textContent=(n.textContent+e.data.message.slice(0,1500)+'\n').slice(-18000);return;}log(e.data.kind+': '+e.data.message);if(e.data.kind==='error'){previewFailed=true;if(isCheckedGuide()&&!museumReview()){state.tested[state.lesson]=false;museumGate('Check the error in Console, then run again.');persist()}clearTimeout(bootTimer);status('Runtime error — inspect the console.');setDebug(true);}else if(e.data.kind==='ready'){clearTimeout(bootTimer);if(!previewFailed)status(isCheckedGuide()?$('museum-feedback').textContent:'');}else if(e.data.kind==='library'&&!previewFailed)status(e.data.message);});
 function download(name,content,type){const a=document.createElement('a');const url=URL.createObjectURL(content instanceof Blob?content:new Blob([content],{type}));a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 $('run').onclick=run;$('stop').onclick=stop;$('clear').onclick=clear;$('focus').onclick=()=>frame?.focus();$('next').onclick=()=>{
   return select(state.lesson+1);
@@ -336,21 +369,21 @@ $('run').onclick=run;$('stop').onclick=stop;$('clear').onclick=clear;$('focus').
 $('previous').onclick=()=>select(state.lesson-1);
 $('reset').onclick=()=>{if(!canLeave())return;tutorialsOpen=false;viewMode='split';setProject(blankProfile,fresh(blankProfile));syncLayout();status('New blank website.');};
 $('restart-tutorial').onclick=()=>{if(isFree()||!confirm('Restart this tutorial from lesson 1? Save or download your current project first.'))return;setProject(project,fresh(project),autoGuide,false);status('Tutorial restarted.');};
-$('tested').onchange=()=>{if(isMuseum())return museumGate();state.tested[state.lesson]=$('tested').checked;render();status(autoGuide?'Self-check updated in the tutorial draft.':'Self-check updated. Save locally to keep your changes.');};
+$('tested').onchange=()=>{if(isCheckedGuide())return museumGate();state.tested[state.lesson]=$('tested').checked;render();status(autoGuide?'Self-check updated in the tutorial draft.':'Self-check updated. Save locally to keep your changes.');};
 $('project-name').oninput=()=>{state.name=$('project-name').value;const saved=persist();status(saved?'Tutorial progress saved in this browser.':'Unsaved changes — use Save to keep this project.');};
 $('save').onclick=()=>{try{const safe=normalize(state);localStorage.setItem(savedPrefix+safe.id,JSON.stringify(safe));state=safe;$('project-name').value=state.name;baseline=JSON.stringify(state);persist();listSaved();status('Saved in this browser: '+state.name+'.');}catch(e){status('Save failed: '+e.message+'. Download project instead.');}};
 $('saved-project').onchange=async()=>{const id=$('saved-project').value;$('saved-project').value='';if(!id)return;const next=namedProjects().find(p=>p.id===id);if(!next){status('Saved project not found.');return;}const p=profiles.find(x=>x.id===next.projectId);if(!canLeave())return;tutorialsOpen=p!==blankProfile;setProject(p,next);syncLayout();$('web-project-menu').open=false;status('Opened '+state.name+'.');};
 $('download-project').onclick=()=>{try{const safe=normalize(state),data=JSON.stringify(safe);if(new TextEncoder().encode(data).length>4000000)throw Error('Backup exceeds 4 MB. Remove assets or shorten source.');download(filename(safe.name)+'.cedweb.json',data,'application/json');status('Project backup downloaded.');}catch(e){status('Download failed: '+e.message);}};
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async()=>{const f=$('file').files[0];try{if(!f)return;if(f.size>4000000)throw Error('Choose a valid project JSON smaller than 4 MB.');const raw=JSON.parse(await f.text()),p=profiles.find(x=>x.id===raw?.projectId)||(raw?.version===1?profiles[1]:null);const next=p&&migrate(raw,p);if(!next)throw Error('This file is not a supported Web Studio project.');if(!canLeave())return;next.id=crypto.randomUUID();tutorialsOpen=p!==blankProfile;setProject(p,next,false,false);syncLayout();status('Imported '+state.name+'. Save locally to keep this copy.');}catch(e){status('Import failed: '+e.message);}finally{$('file').value='';}};
-$('export').onclick=()=>{if(isMuseum())return $('download-project').click();$('web-project-menu').open=false;$('share-online-option').hidden=location.origin!=='https://studio.codingeveryday.com';$('share-download-status').textContent='';$('share-options').showModal();};
+$('export').onclick=()=>{if(isCheckedGuide())return $('download-project').click();$('web-project-menu').open=false;$('share-online-option').hidden=location.origin!=='https://studio.codingeveryday.com';$('share-download-status').textContent='';$('share-options').showModal();};
 $('close-share').onclick=()=>$('share-options').close();
 $('share-download').onclick=()=>{try{const p=compile();download(filename(state.name)+'.html',makePage(p),'text/html');$('share-download-status').textContent='HTML downloaded. Open it in your browser or send the file to someone else.';status('Exported independent HTML file'+(isPhaser()?' with Phaser 3.90.0 included':'')+'. Test it before publishing.');}catch(e){log(e.message);$('share-download-status').textContent='Export failed. '+e.message;status('Export failed. Fix compilation errors first.');}};
 $('auto').onchange=()=>{clearTimeout(timer);if($('auto').checked)timer=setTimeout(run,650);};
 $('reflection').oninput=()=>{state.notes[state.lesson]=$('reflection').value.slice(0,10000);persist();};
 const emptyAssets=Object.freeze({});
 const assetPicker=STUDIO_WEB_PICKER.setup({current:()=>state.assets||emptyAssets,add(path,data){state.assets=media.normalize({...state.assets,[path]:data});persist();status('Added '+path+'. Use its path in your code. Save locally.');},remove(path){const next={...state.assets};delete next[path];state.assets=next;persist();status('Removed '+path+'.');},status});
-$('download-source-zip').onclick=()=>{try{const safe=normalize(state),items=Object.entries(safe.files);for(const [path,data] of Object.entries(safe.assets||{}))items.push([path,Uint8Array.from(atob(data.slice(22)),c=>c.charCodeAt(0))]);items.push(['ASSET-CREDITS.txt',assetPicker.credits],['README.txt',isMuseum()?'Use the Web Studio Backup button to preserve this guided project. SQLite and recordVote are provided by Studio.':'Source archive from CodingEveryday Web Studio. Files are the learner’s exact source, not a compiled website. HTML/CSS paths are ordinary relative paths. In Studio and the single-HTML export assetURL(path) resolves a project image; in a regular hosted website define const assetURL = path => path; before your code if needed. TypeScript projects need compilation and the approved Phaser runtime if used. Use Download HTML for a runnable independent export.']);download(filename(safe.name)+'-source.zip',media.zipFiles(items),'application/zip');status('Source files and selected assets downloaded.');}catch(e){status('Source export failed: '+e.message);}};
+$('download-source-zip').onclick=()=>{try{const safe=normalize(state),items=Object.entries(safe.files);for(const [path,data] of Object.entries(safe.assets||{}))items.push([path,Uint8Array.from(atob(data.slice(22)),c=>c.charCodeAt(0))]);items.push(['ASSET-CREDITS.txt',assetPicker.credits],['README.txt',isCheckedGuide()?'Use the Web Studio Backup button to preserve this guided project. SQLite and recordVote are provided by Studio.':'Source archive from CodingEveryday Web Studio. Files are the learner’s exact source, not a compiled website. HTML/CSS paths are ordinary relative paths. In Studio and the single-HTML export assetURL(path) resolves a project image; in a regular hosted website define const assetURL = path => path; before your code if needed. TypeScript projects need compilation and the approved Phaser runtime if used. Use Download HTML for a runnable independent export.']);download(filename(safe.name)+'-source.zip',media.zipFiles(items),'application/zip');status('Source files and selected assets downloaded.');}catch(e){status('Source export failed: '+e.message);}};
 
 const checkLabel=$('tested').parentElement,checkNote=checkLabel.nextElementSibling;
 
@@ -363,13 +396,15 @@ resetVotes.onclick=()=>{museumPoll?.clear();runMuseum()};
 $('preview-note').after(rowsLabel,resetVotes);
 function setupProject(){
   $('code').readOnly=false;
-  checkLabel.style.display=checkNote.style.display=isMuseum()?'none':'';feedback.hidden=!isMuseum();
-  checkLabel.parentElement.hidden=isMuseum();
+  checkLabel.style.display=checkNote.style.display=isCheckedGuide()?'none':'';feedback.hidden=!isCheckedGuide();
+  checkLabel.parentElement.hidden=isCheckedGuide();
   const continuity=document.querySelector('.continuity');
-  if(continuity){continuity.dataset.original??=continuity.textContent;continuity.textContent=isMuseum()?'Run to unlock Next. Each step keeps your code and adds a new task.':continuity.dataset.original;}
-  $('tested').disabled=isMuseum();
-  rowsLabel.hidden=resetVotes.hidden=!isMuseum();
-  $('solution').parentElement.querySelector('summary').textContent=isMuseum()?'Compare full code through this step':'Compare with completed code';
+  if(continuity){continuity.dataset.original??=continuity.textContent;continuity.textContent=isCheckedGuide()?'Run to unlock Next. Each step keeps your code and adds a new task.':continuity.dataset.original;}
+  $('tested').disabled=isCheckedGuide();
+  rowsLabel.hidden=resetVotes.hidden=project!==museumProfile;
+  $('route-panel').hidden=!isGreeting();
+  setPath();
+  $('solution').parentElement.querySelector('summary').textContent=isCheckedGuide()?'Compare full code through this step':'Compare with completed code';
   assetPicker.renderProject();
   $('projectTitle').textContent=project.title;$('project-name').value=state.name;
   $('file-note').textContent=isJavaScript()?'HTML, CSS and JavaScript are combined automatically in the preview.':'Guided project files';
@@ -384,20 +419,20 @@ function setupProject(){
 
   phoneGuide=compact.matches&&tutorialsOpen;
 
-  $('auto').disabled=isMuseum();
-  document.querySelector('.auto').hidden=isMuseum();
+  $('auto').disabled=isCheckedGuide();
+  document.querySelector('.auto').hidden=isCheckedGuide();
   $('online-projects').hidden=location.origin!=='https://studio.codingeveryday.com';$('export').textContent='Share';$('export').title='Share your website';
 
-  if(isMuseum()){
+  if(isCheckedGuide()){
     $('export').textContent='Backup';$('export').title='Download your code and progress';
     $('file-note').textContent='Make the edit, then press Run. Compare the completed code for each file in Learn.';
-    $('preview-note').textContent='SQLite · Votes stay in this step. Run checks your code.';
+    $('preview-note').textContent=isGreeting()?'Flask · Run sends a local request. Only the guided edits are supported.':'SQLite · Votes stay in this step. Run checks your code.';
     $('framehost').textContent='Edit the starter and press Run to check your work.';
     status('Follow the current step in Learn.');
   }
   render();
   syncLayout();
-  if(!isMuseum())run();
+  if(!isCheckedGuide())run();
   if(isPhaser()&&!runtime.source&&location.protocol.startsWith('http'))loadRuntime();if(migrationNotice)status(migrationNotice);
 }
 // Browsing never calls setProject. Only an explicit start/resume may leave a project.
@@ -424,6 +459,7 @@ const menu = [
           'Increase the speed without changing jump height.', 'Wait for the player to start the game.',
           'Add swipes for jumping and sliding.', 'Customize the game and test an exported copy.']},
 
+  {profile:greetingProfile,title:'Flask',icon:'/',project:'Greet a visitor',tool:'Python and Flask',practice:1,challenge:2,goals:greetingProfile.lessons.map(l=>l.goal)},
   {profile:museumProfile,title:"SQLite",icon:"▤",project:"Museum Picks",tool:"HTML, CSS, SQL and JavaScript",practice:4,challenge:8,goals:museumProfile.lessons.map(l=>l.goal)}
 ];
 
@@ -484,7 +520,7 @@ function focusGuide(){
   $('guided-content').focus({preventScroll:true});
 }
 async function startGuide(p,index,separate=false){
-  if(isMuseum(p)){separate=false;index=undefined;}
+  if(isCheckedGuide(p)){separate=false;index=undefined;}
 
   if(p===project && !separate){
     picker.close();
@@ -516,7 +552,7 @@ function outline(p){
   const separate=$('separate-starter');
   separate.checked=false;
   $('practice-choice').hidden=!draft;
-  if(isMuseum(p))$('practice-choice').hidden=true;
+  if(isCheckedGuide(p))$('practice-choice').hidden=true;
   const nav=$('nav');
   nav.replaceChildren(...p.lessons.map((lesson,i)=>{
     const number=i+1, tested=draft?.tested[i];
@@ -529,10 +565,10 @@ function outline(p){
     if(index===i)row.setAttribute('aria-current','step');
     if(index===i||tested){
       const current=index===i?(p===project?'Current':'Last opened'):'';
-      part(row,'span',[current,tested?(isMuseum(p)?'✓ Passed':'✓ Self-checked'):''].filter(Boolean).join(' · '),'level-state');
+      part(row,'span',[current,tested?(isCheckedGuide(p)?'✓ Passed':'✓ Self-checked'):''].filter(Boolean).join(' · '),'level-state');
     }
     part(row,'span','›','level-arrow').setAttribute('aria-hidden','true');
-    if(isMuseum(p)){
+    if(isCheckedGuide(p)){
       row.disabled=i!==(index??0);
       if(i>(draft?.history?.length??0))row.title='Complete the previous step first';
     }
@@ -548,7 +584,7 @@ function outline(p){
   };
   separate.onchange();
   if(!draft)$('level-hint').textContent='Choose any level to open its starter code.';
-  if(isMuseum(p))$('level-hint').textContent='Start or resume the current step. Run your edit to unlock Next. Use Previous in the guide to review finished steps.';
+  if(isCheckedGuide(p))$('level-hint').textContent='Start or resume the current step. Run your edit to unlock Next. Use Previous in the guide to review finished steps.';
   const info=category.project+' · '+p.lessons.length+' levels';
   pickerView(category.title,info,true);
   nav.scrollTop=0;
@@ -572,7 +608,7 @@ $('browse-lessons').onclick=browse;
 $('show-steps').onclick=()=>outline(project);
 $('current-step').onclick=focusGuide;
 $('find-edit').onclick=()=>{
-  if(isMuseum())return museumFocus();
+  if(isCheckedGuide())return museumFocus();
 
 };
 $('guide-code').onclick=()=>{setView('code');$('code').focus();};
@@ -658,8 +694,8 @@ async function openOnline(sharing=false){
   try {
     if(Object.keys(state.assets||{}).length)throw Error('Projects containing library images currently support local saves and downloads only. Online image storage is not enabled yet.');
     const {openSharedWorkspace}=await import('./workspace-client.js');
-    openSharedWorkspace({kind:'web',sharing,capture:()=>{if(isMuseum())throw Error('Use Backup to keep this guided SQLite project.');if(Object.keys(state.assets||{}).length)throw Error('Online image storage is not enabled yet. Download a backup.');return normalize(state);},restore:raw=>{
-      const p=profiles.find(x=>x.id===raw?.projectId);if(!p||isMuseum(p)||!validate(raw,p))throw Error('Invalid Web Studio project.');
+    openSharedWorkspace({kind:'web',sharing,capture:()=>{if(isCheckedGuide())throw Error('Use Backup to keep this guided project.');if(Object.keys(state.assets||{}).length)throw Error('Online image storage is not enabled yet. Download a backup.');return normalize(state);},restore:raw=>{
+      const p=profiles.find(x=>x.id===raw?.projectId);if(!p||isCheckedGuide(p)||!validate(raw,p))throw Error('Invalid Web Studio project.');
       const next=normalize(raw,p);if(!canLeave())return false;tutorialsOpen=p!==blankProfile;
       setProject(p,next,false,true);syncLayout();status('Opened online project. Save locally or download a separate backup if needed.');return true;
     }});
@@ -678,4 +714,5 @@ listSaved();
 window.addEventListener('beforeunload',e=>{if(dirty()&&!persist()){e.preventDefault();e.returnValue='';}});
 setupProject();
 if(new URLSearchParams(location.search).get('learn')==='museum-picks')startGuide(museumProfile);
+if(new URLSearchParams(location.search).get('learn')==='flask')startGuide(greetingProfile);
 })();
