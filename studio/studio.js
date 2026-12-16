@@ -25,12 +25,11 @@ function normalize(s,p=project){
   return {version:2,projectId:p.id,id,name,lesson:s.lesson,active:s.active,files:Object.fromEntries(p.files.map(k=>[k,s.files[k]])),notes:clone(s.notes),tested:clone(s.tested),...(Object.keys(s.assets||{}).length?{assets:media.normalize(s.assets)}:{})};
 }
 function migrate(s,p=project){if(validate(s,p))return normalize(s,p);if(p.id==='endless-runner-canvas'&&validIndex(s,p)&&s.version===1&&s.work&&validNotes(s.notes,p)&&validFiles(s.work[s.lesson],p))return normalize({...fresh(p),lesson:s.lesson,active:s.active,files:clone(s.work[s.lesson]),notes:clone(s.notes)},p);return null;}
-function recover(p){
-  migrationNotice='';
-  if(p===blankProfile)return fresh(p);
+function recover(p,opening=false){
+  if(opening)migrationNotice='';
   const cached=memory.get(p.id);if(validate(cached,p))return normalize(cached,p);
-  try{const v=JSON.parse(localStorage.getItem('codingeveryday-studio-prototype-02:'+p.id)||'null');if(validate(v,p))return normalize(v,p);if(p.id==='endless-runner-canvas'){const old=JSON.parse(localStorage.getItem(legacyKey)||'null'),m=migrate(old,p);if(m){migrationNotice='Recovered v0.1 active lesson files into one Canvas project.';return m;}}}catch{}
-  return fresh(p);
+  try{const v=JSON.parse(localStorage.getItem('codingeveryday-studio-prototype-02:'+p.id)||'null');if(validate(v,p))return normalize(v,p);if(p.id==='endless-runner-canvas'){const old=JSON.parse(localStorage.getItem(legacyKey)||'null'),m=migrate(old,p);if(m){if(opening)migrationNotice='Recovered v0.1 active lesson files into one Canvas project.';return m;}}}catch{}
+  return null;
 }
 function files(){return state.files;}
 function persist(){if(!autoGuide)return false;memory.set(projectId,clone(state));try{localStorage.setItem(storeKey,JSON.stringify(state));localStorage.setItem(lastKey,projectId);return true;}catch{return false;}}
@@ -41,7 +40,7 @@ function namedProjects(){
   try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key?.startsWith(savedPrefix))continue;try{const raw=JSON.parse(localStorage.getItem(key)),p=profiles.find(x=>x.id===raw?.projectId);if(p&&validate(raw,p)&&key===savedPrefix+raw.id)result.push(normalize(raw,p));}catch{}}}catch{}
   return result.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
 }
-function listSaved(){$('saved-project').replaceChildren(new Option('Select a project',''),...namedProjects().map(p=>new Option(p.name+' — '+(p.projectId==='web-blank'?'Website':p.projectId==='endless-runner-phaser'?'Phaser':p.projectId==='endless-runner-canvas'?'Canvas':'Parabolic String Art'),p.id)));}
+function listSaved(){$('saved-project').replaceChildren(new Option('Select a project',''),...namedProjects().map(p=>new Option(p.name+' — '+(p.projectId==='web-blank'?'Website':p.projectId==='flask-greeting'?'Flask':p.projectId==='endless-runner-phaser'?'Phaser':p.projectId==='endless-runner-canvas'?'Canvas':'Parabolic String Art'),p.id)));}
 function filename(name){return name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'website';}
 function setProject(p,next,resume=false,clean=true){
   const safe=normalize(next,p);stop();if(project!==p)viewMode="split";project=p;lessons=p.lessons;keys=p.files;projectId=p.id;storeKey='codingeveryday-studio-prototype-02:'+p.id;autoGuide=resume&&p!==blankProfile;
@@ -149,86 +148,147 @@ function setupProject(){
 const picker = $('learn-picker');
 const compact = matchMedia('(max-width:1000px)');
 const lastKey = 'codingeveryday.web-studio.last-guide';
+// The menu describes each category. Starter code, titles and progress stay with the project.
 const menu = [
-  [window.STUDIO_PARABOLIC_PROJECT, 'Draw curves with lines','Parabolic String Art','Connect points to make a curve from straight lines.','∿'],
-  [window.STUDIO_PROJECT,'Make a runner jump','Canvas runner','Use position and gravity to clear obstacles.','↗'],
-  [window.STUDIO_PHASER_PROJECT,'Build a game with scenes','Phaser runner','Add hazards, scoring and touch controls.','◆'],
-  [GreetingLab.profile,'Greet a visitor','Python + Flask','See how an address chooses a Python function.','/']
+  {profile:window.STUDIO_PARABOLIC_PROJECT, title:'String art', icon:'∿',
+   project:'Draw curves with lines', tool:'HTML, CSS & JavaScript', practice:2, challenge:4,
+   goals:['Change the heading above your drawing.', 'Adjust the frame and trace four strings.',
+          'Reverse the order of points to make a curve.', 'Predict which points repeat, then save your design.']},
+  {profile:window.STUDIO_PROJECT, title:'Canvas', icon:'↗',
+   project:'Make a runner jump', tool:'TypeScript', practice:3, challenge:5,
+   goals:['Draw a player and choose a color.', 'Move an obstacle across the screen.',
+          'Make the runner jump and land.', 'Detect a hit and award points for clearing obstacles.',
+          'Change a game rule and prepare your own website.']},
+  {profile:window.STUDIO_PHASER_PROJECT, title:'Phaser', icon:'◆',
+   project:'Build a game with scenes', tool:'TypeScript', practice:4, challenge:9,
+   goals:['Create a world and choose the sky color.', 'Give a player solid ground to stand on.',
+          'Jump only when the player is on the ground.', 'Move a hurdle toward the player.',
+          'End the run on a hit and start again.', 'Let the player duck under an obstacle.',
+          'Decide when to jump and when to slide.', 'Award points for time spent running.',
+          'Increase the speed without changing jump height.', 'Wait for the player to start the game.',
+          'Add swipes for jumping and sliding.', 'Customize the game and test an exported copy.']},
+  {profile:GreetingLab.profile, title:'Flask', icon:'/',
+   project:'Greet a visitor', tool:'Python', practice:2, challenge:3,
+   goals:['Change the home page greeting.', 'Give /about its own Python function.',
+          'Greet different visitors with one route.']}
 ];
-let selection, phoneGuide=false;
-function draftStep(p){
-  if(p===project)return state.lesson;
-  try{
-    const s=memory.get(p.id)||JSON.parse(localStorage.getItem('codingeveryday-studio-prototype-02:'+p.id));
-    if(validate(s,p))return s.lesson;
-  }catch{}
-  return null;
+let phoneGuide=false;
+function guideDraft(p){
+  return p===project ? state : recover(p);
+}
+function part(parent,tag,label,style){
+  const el=document.createElement(tag);
+  el.textContent=label;
+  if(style)el.className=style;
+  parent.append(el);
+  return el;
 }
 function pickerView(title,intro,details){
   $('learn-title').textContent=title;
   $('learn-intro').textContent=intro;
   $('learn-cards').hidden=details;
   $('learn-details').hidden=!details;
+  $('all-projects').hidden=!details;
+  $('picker-label').hidden=details;
   $('resume-guide').hidden=true;
   if(!picker.open)picker.showModal();
   picker.scrollTop=0;
   $('learn-title').focus({preventScroll:true});
 }
 function browse(){
-  pickerView('What would you like to make?', 'See the steps before you switch projects.',false);
-  let active=project;
-  if(isFree())try{active=profiles.find(p=>p.id===localStorage.getItem(lastKey));}catch{}
-  if(active && active!==blankProfile && draftStep(active)!==null){
-    const b=$('resume-guide');
-    b.hidden=false;
-    b.textContent='Continue · '+active.title+' · Step '+(draftStep(active)+1)+' →';
-    b.onclick=()=>startGuide(active);
-  }
-  $('learn-cards').replaceChildren(...menu.map(([p,title,tool,desc,icon])=>{
+  $('learn-cards').replaceChildren(...menu.map(category=>{
+    const {profile:p,title,tool,icon}=category;
     const b=document.createElement('button');
     b.dataset.project=p.id;
-    const parts=[['span',icon],['small',tool+' · '+p.lessons.length+' steps'],['strong',title],['span',desc]];
-    for(const [tag,label] of parts){
-      const el=document.createElement(tag);el.textContent=label;b.append(el);
-    }
-    b.firstChild.setAttribute('aria-hidden','true');
+    part(b,'span',icon,'category-icon').setAttribute('aria-hidden','true');
+    part(b,'strong',title);
+    part(b,'small',p.lessons.length+' levels');
+    part(b,'span',category.project,'category-project');
+    part(b,'span',tool,'category-tool');
     b.onclick=()=>outline(p);
     return b;
   }));
+  pickerView('What would you like to make?', 'Choose a category to see its levels. You can start at any level.',false);
+  let active=project;
+  if(isFree())try{active=profiles.find(p=>p.id===localStorage.getItem(lastKey));}catch{}
+  const draft=active && active!==blankProfile && guideDraft(active);
+  if(draft){
+    const b=$('resume-guide');
+    b.hidden=false;
+    b.textContent='Continue · '+menu.find(c=>c.profile===active).title+' · Level '+(draft.lesson+1)+' · '+active.lessons[draft.lesson].title+' →';
+    b.onclick=()=>startGuide(active);
+  }
 }
 function focusGuide(){
   tutorialsOpen=true;phoneGuide=compact.matches;
   syncLayout();
   $('guided-content').focus({preventScroll:true});
 }
-function startGuide(p){
-  if(p!==project && !canLeave())return;
-  picker.close();
-  if(p!==project){
-    tutorialsOpen=true;
-    setProject(p,recover(p),true);
+function startGuide(p,index,separate=false){
+  if(p===project && !separate){
+    picker.close();
+    if(index!==undefined)select(index);
+    return focusGuide();
   }
+  if(!canLeave())return;
+  const next=separate ? null : recover(p,true);
+  const level=index ?? next?.lesson ?? 0;
+  const guide=next || fresh(p);
+  guide.lesson=level;
+  if(!next){
+    const lesson=p.lessons[level];
+    guide.files=clone(lesson.starter);
+    guide.active=p.files.find(k=>lesson.starter[k]!==lesson.complete[k])||guide.active;
+    if(separate)guide.name=p.title+' · Level '+(level+1)+' practice';
+  }
+  picker.close();
+  tutorialsOpen=true;
+  setProject(p,guide,!separate);
+  if(separate)status('Practice copy opened. Choose Save locally to keep this copy. Your draft is unchanged.');
   focusGuide();
 }
 function outline(p){
-  selection=p;
-  const current=p===project, index=draftStep(p);
-  const intro=current?'Choose a step. Your code stays as you wrote it.':
-    (p===GreetingLab.profile?'Guided edits in app.py. Run loads about 13 MB the first time. ':'')+
-    (index===null?'Start with the first step.':'Your draft will open at step '+(index+1)+'.')+' Save your current work before switching.';
-  pickerView(p.title,intro,true);
-  $('start-guide').textContent=current?'Back to guide':index===null?'Start project':'Resume draft';
-  $('nav').replaceChildren(...p.lessons.map((lesson,i)=>{
-    const row=document.createElement(current?'button':'div');
-    const tested=current&&state.tested[i];
-    row.textContent=String(i+1).padStart(2,'0')+'   '+lesson.title+(tested?'   ✓':'');
+  const category=menu.find(c=>c.profile===p);
+  const draft=guideDraft(p);
+  const index=draft?.lesson;
+  const separate=$('separate-starter');
+  separate.checked=false;
+  $('practice-choice').hidden=!draft;
+  const nav=$('nav');
+  nav.replaceChildren(...p.lessons.map((lesson,i)=>{
+    const number=i+1, tested=draft?.tested[i];
+    const difficulty=number>=category.challenge?'Challenge':number>=category.practice?'Intermediate':'Beginner';
+    const row=document.createElement('button');
+    part(row,'span','Level '+number,'level-number');
+    part(row,'strong',lesson.title);
+    part(row,'span',difficulty,'difficulty '+difficulty.toLowerCase());
+    part(row,'span',category.goals[i],'level-goal');
     if(index===i)row.setAttribute('aria-current','step');
-    if(current){
-      row.setAttribute('aria-label','Lesson '+(i+1)+': '+lesson.title+(tested?' (self-checked)':''));
-      row.onclick=()=>{picker.close();select(i);focusGuide();};
+    if(index===i||tested){
+      const current=index===i?(p===project?'Current':'Last opened'):'';
+      part(row,'span',[current,tested?'✓ Self-checked':''].filter(Boolean).join(' · '),'level-state');
     }
+    part(row,'span','›','level-arrow').setAttribute('aria-hidden','true');
+    row.onclick=()=>startGuide(p,i,separate.checked);
     return row;
   }));
+  const action=$('start-guide');
+  action.textContent=p===project?'Back to guide':draft?'Resume level '+(index+1):'Start at level 1';
+  action.onclick=()=>startGuide(p);
+  separate.onchange=()=>{
+    action.hidden=separate.checked;
+    $('level-hint').textContent=separate.checked?'Pick a level, then use Save locally to keep the copy.':'Choose a level to keep working with your code.';
+  };
+  separate.onchange();
+  if(!draft)$('level-hint').textContent='Choose any level to open its starter code.';
+  const info=category.project+' · '+p.lessons.length+' levels'+(p===GreetingLab.profile?' · Run loads Python and Flask (about 13 MB) the first time.':'');
+  pickerView(category.title,info,true);
+  nav.scrollTop=0;
+  if(index!==undefined)nav.children[index].scrollIntoView({block:'nearest'});
+  $('all-projects').onclick=()=>{
+    browse();
+    $('learn-cards').querySelector('[data-project="'+p.id+'"]').focus();
+  };
 }
 function toggleGuide(){
   if(isFree())return browse();
@@ -238,8 +298,7 @@ function toggleGuide(){
   $('toggle-tutorials').focus();
 }
 $('close-picker').onclick=()=>picker.close();
-$('all-projects').onclick=$('browse-lessons').onclick=browse;
-$('start-guide').onclick=()=>startGuide(selection);
+$('browse-lessons').onclick=browse;
 $('show-steps').onclick=()=>outline(project);
 $('current-step').onclick=focusGuide;
 $('guide-code').onclick=()=>{setView('code');$('code').focus();};
@@ -285,7 +344,7 @@ function syncLayout(){
   $('tutorials').hidden=!showGuide;
   $('toggle-tutorials').setAttribute('aria-expanded',String(showGuide));
   $('toggle-tutorials').setAttribute('aria-label',(showGuide?'Collapse':'Expand')+' guided tutorials');
-  if(isFree())$('toggle-tutorials').setAttribute('aria-label','Learn · Browse projects');
+  if(isFree())$('toggle-tutorials').setAttribute('aria-label','Learn · Browse categories');
   $('toggle-tutorials').title=(showGuide?'Collapse':'Expand')+' guided tutorials';
   workspace.classList.toggle('files-collapsed',!filesOpen||display==='preview');
   $('file-panel').hidden=isFlask()||display==='preview';

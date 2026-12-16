@@ -20,7 +20,7 @@
 <main class="workspace web-workspace tutorials-collapsed" data-view="split">
 <nav class="resource-rail" aria-label="Learning resources"><button id="toggle-tutorials" type="button" aria-label="Expand guided tutorials" aria-controls="tutorials" aria-expanded="false" title="Guided tutorials"><span aria-hidden="true">▤</span><span class="rail-label">Learn</span></button></nav>
 <aside id="tutorials" class="lesson panel" aria-label="Guided tutorials" hidden><div class="section-label learn-label"><span>GUIDED TUTORIALS</span><span id="progress"></span></div>
-<div class="guide-tools"><button id="browse-lessons">Browse projects</button><button id="show-steps">All steps</button></div>
+<div class="guide-tools"><button id="browse-lessons">Categories</button><button id="show-steps">All levels</button></div>
 
 <div class="jump-tools"><button id="guide-code">Code</button><button id="guide-preview">Preview</button></div><div id="guided-content" tabindex="-1" class="lesson-body" hidden><h2 id="projectTitle" class="guided-project-title">Build your own Endless Runner</h2><div class="lesson-heading"><h2 id="title" tabindex="-1"></h2></div><p id="goal"></p><h3>Build it</h3><ol id="tasks"></ol><h3>Test it</h3><p id="test"></p><div class="help-tools"><details><summary>Hint</summary><pre id="hint"></pre></details><details><summary>Show exact changes</summary><p>Reference changes for this step. Find the matching lines in your code; keep your own colors and other edits. Add + lines and remove − lines; do not copy the prefixes.</p><pre id="changes"></pre></details><details><summary>Compare with completed code</summary><p>Read-only example for <strong id="referenceFile"></strong>. Switch the editor tab to compare another file. Your code stays unchanged.</p><pre id="solution"></pre></details><details class="palette"><summary>Color choices <span class="color-strip" aria-hidden="true"><i style="background:royalblue"></i><i style="background:tomato"></i><i style="background:seagreen"></i><i style="background:gold"></i><i style="background:orchid"></i></span></summary><p id="colorHelp">Use a quoted color name in TypeScript or an unquoted name in CSS.</p><div id="palette" class="swatches"></div><div class="color-example"><label for="colorHex">Custom color</label><input id="colorHex" type="color" value="#326caa"><code id="hexValue">#326caa</code><button id="copyHex" type="button">Copy</button></div><p id="colorStatus" role="status" class="micro">Select a swatch to copy its name, or type the displayed name yourself.</p></details><details><summary>Reflection</summary><label for="reflection">What did you predict, change and discover?</label><textarea id="reflection" rows="3" placeholder="Write your own explanation…"></textarea></details></div><div class="check-row"><label><input type="checkbox" id="tested"> I tested this lesson</label><span class="micro">Self-check, not an automatic grade</span></div><p class="continuity">One project, all lessons. Your code stays exactly as you wrote it when you switch lessons.</p><details class="restart"><summary>Project recovery</summary><p>Save your project before restarting a tutorial. New project in the header opens a blank website.</p><button id="restart-tutorial" type="button">Restart this tutorial</button></details></div><div class="lesson-actions"><button id="previous">← Previous</button><button id="next" class="primary">Next lesson →</button></div></aside>
 <section class="work-area" aria-label="Workspace">
@@ -69,14 +69,15 @@
 <div class="learn-options"><button id="return-guide">Keep exploring</button><button id="finish-save" class="primary">Save locally</button></div>
 </dialog>
 <dialog id="learn-picker" aria-labelledby="learn-title">
-<div class="picker-top"><span>WEB STUDIO &nbsp; / &nbsp; LEARN</span><button aria-label="Close project chooser" id="close-picker">×</button></div>
+<div class="picker-top"><span id="picker-label">WEB STUDIO &nbsp; / &nbsp; LEARN</span><button id="all-projects" hidden>← All categories</button><button aria-label="Close Learn" id="close-picker">×</button></div>
 <h2 id="learn-title" tabindex="-1"></h2>
 <p id="learn-intro"></p>
 <button id="resume-guide" hidden></button>
 <div id="learn-cards"></div>
 <div id="learn-details" hidden>
-<nav id="nav" aria-label="Lessons"></nav>
-<div class="learn-options"><button id="all-projects">← Projects</button><button id="start-guide" class="primary">Start project</button></div>
+<label id="practice-choice" hidden><input type="checkbox" id="separate-starter">Use a fresh starter in a separate copy</label>
+<nav id="nav" aria-label="Choose a level"></nav>
+<div class="learn-options"><span id="level-hint" aria-live="polite"></span><button id="start-guide" class="primary">Start at level 1</button></div>
 </div>
 </dialog>
 <script src="greeting.js"></script><script src="libs/typescript.js"></script><script src="lessons.js"></script><script src="phaser-lessons.js"></script><script src="parabolic-source.js"></script><script src="parabolic-lessons.js"></script><script src="phaser-runtime.js"></script><script src="web-assets.js"></script><script src="web-asset-picker.js"></script><script src="studio.js"></script></body></html>
