@@ -31,12 +31,17 @@ let monaco, editor, editorLoad, lessons, activityInstruction;
 let resourceStates=[],progressTimer,wasPending=false;
 observeResources(states=>{
  resourceStates=states;
- const status=$('resource-status');
+ const status=$('resource-status'),announcement=$('resource-announcement');
+ // Keep the live region mounted. Announce phases once, not every byte update.
+ function announce(message){
+  if(announcement.textContent!==message)announcement.textContent=message;
+ }
  const pending=states.filter(r=>r.state==='loading').map(r=>r.label);
  const failed=states.filter(r=>r.state==='unavailable').map(r=>r.label);
  const show=message=>{status.textContent=message;status.hidden=false};
  if(pending.length){
   const message='Loading '+pending.join(', ')+'…';
+  announce(message.replace(/ [0-9]+%/g,''));
   if(!wasPending){clearTimeout(progressTimer);progressTimer=null}
   if(status.hidden&&!progressTimer)progressTimer=setTimeout(()=>{
    progressTimer=null;status.hidden=false;
@@ -45,10 +50,12 @@ observeResources(states=>{
  }else{
   clearTimeout(progressTimer);progressTimer=null;
   status.hidden=true;
+  if(wasPending&&!failed.length)announce('Resources ready.');
  }
  wasPending=!!pending.length;
  if(!pending.length&&failed.length){
   show('Unavailable · '+failed.join(', ')+'. Save your work, reconnect and reload.');
+  announce(status.textContent);
   progressTimer=setTimeout(()=>{status.hidden=true;progressTimer=null},6500);
  }
  if(panel==='output')renderPanel();
@@ -102,10 +109,27 @@ async function enterWorkspace(action){
  }
  return action();
 }
-function activateLanguage(path,model){
+// Keep unopened sources available for search, backups and preview without
+// allocating Monaco listeners. Opening or checking a language promotes in place.
+function sourceEntry(path,code,generation){
+ const uri=monaco.Uri.from({scheme:'file',path:'/workbench-'+generation+'/'+path});
+ return {uri,deferred:true,getValue:()=>code,getLanguageId:()=>'plaintext',dispose(){}};
+}
+function editableModel(entry){
+ const model=monaco.editor.createModel(entry.getValue(),'plaintext',entry.uri);
+ model.onDidChangeContent(()=>{updateDirty();renderTabs();if(activity==='search')renderSearchResults()});
+ return model;
+}
+function activateLanguage(path,model,opening=false){
  const language=languageFor(path);
+ if(model.deferred){
+  if(!opening&&language==='plaintext')return;
+  model=editableModel(model);
+  models.set(path,model);
+ }
  if(model.getLanguageId()!==language)monaco.editor.setModelLanguage(model,language);
 }
+function sourceLines(model){return model.getValue().split(/\r\n|\r|\n/)}
 
 const output=['Workbench initialized. Save projects locally or download a backup. Run starts a restricted preview.'];
 let runtimeLogs=[],previewState='idle',runtimeError=false,previewRoute=null,runSource={},consoleLevel='all',consoleQuery='',consoleHints=true,inspection=null,inspectEnabled=false,inspectReady=false;
@@ -146,15 +170,15 @@ function checkProject(){clearTimeout(diagnosticTimer);diagnosticTimer=null;proje
 function scheduleProjectCheck(){clearTimeout(diagnosticTimer);$('diagnostics-summary').textContent='Checking project…';diagnosticTimer=setTimeout(checkProject,350)}
 function updateDirty(){dirty=contentSignature(captureProject())!==baseline;$('project-status').textContent=dirty?'Unsaved edits · '+name:projectId?'Saved locally · '+name:'Not saved · '+name;document.querySelector('.project-title').textContent=name;document.title=name+' — Web Studio Professional';$('breadcrumb').textContent=name+(active?' / '+active:'');scheduleDraft();scheduleProjectCheck()}
 function updateCursor(){const p=editor.getPosition();$('cursor-status').textContent=p?'Ln '+p.lineNumber+', Col '+p.column:'Ln —, Col —';$('language-status').textContent=active?languageFor(active).toUpperCase():'No file'}
-function createModel(name,code){const uri=monaco.Uri.from({scheme:'file',path:'/workbench-'+epoch+'/'+name});const m=monaco.editor.createModel(code,'plaintext',uri);models.set(name,m);m.onDidChangeContent(()=>{updateDirty();renderTabs();if(activity==='search')renderSearchResults()});return m}
+function createModel(name,code){models.set(name,sourceEntry(name,code,epoch))}
 function initModels(){for(const [name,code] of Object.entries(BLANK_SOURCE))createModel(name,code)}
-function showFile(name,line,column){hideWelcome();if(assets.has(name)){selected=name;renderSidebar();openAsset(name);return}if(!models.has(name))return;selected=name;let p=name;while(p.includes('/')){p=p.slice(0,p.lastIndexOf('/'));expanded.add(p)}if(active&&active!==name)views.set(active,editor.saveViewState());if(!tabs.includes(name))tabs.push(name);if(active!==name||editor.getModel()!==models.get(name)){active=name;activateLanguage(name,models.get(name));editor.setModel(models.get(name));editor.updateOptions({readOnly:usesPhaser(allSource())&&[PHASER_PATH,PHASER_LICENSE_PATH].includes(name)});if(views.has(name))editor.restoreViewState(views.get(name))}$('editor').hidden=false;$('empty-editor').hidden=true;renderTabs();if(activity==='explorer')renderSidebar();$('breadcrumb').textContent=projectLabel()+' / '+name;updateCursor();if(panel==='output'||panel==='problems')renderPanel();if(line){if(view==='preview')setView('split');editor.setPosition({lineNumber:line,column:column||1});editor.revealLineInCenter(line);editor.focus()}}
+function showFile(name,line,column){hideWelcome(true);if(assets.has(name)){selected=name;renderSidebar();openAsset(name);return}if(!models.has(name))return;selected=name;let p=name;while(p.includes('/')){p=p.slice(0,p.lastIndexOf('/'));expanded.add(p)}if(active&&active!==name)views.set(active,editor.saveViewState());if(!tabs.includes(name))tabs.push(name);if(active!==name||editor.getModel()!==models.get(name)){activateLanguage(name,models.get(name),true);active=name;editor.setModel(models.get(name));editor.updateOptions({readOnly:usesPhaser(allSource())&&[PHASER_PATH,PHASER_LICENSE_PATH].includes(name)});if(views.has(name))editor.restoreViewState(views.get(name))}$('editor').hidden=false;$('empty-editor').hidden=true;renderTabs();if(activity==='explorer')renderSidebar();$('breadcrumb').textContent=projectLabel()+' / '+name;updateCursor();if(panel==='output'||panel==='problems')renderPanel();if(line){if(view==='preview')setView('split');editor.setPosition({lineNumber:line,column:column||1});editor.revealLineInCenter(line);editor.focus()}}
 function closeTab(name){if(!tabs.includes(name))return;const i=tabs.indexOf(name);tabs.splice(i,1);if(active===name){views.set(name,editor.saveViewState());const next=tabs[Math.min(i,tabs.length-1)];if(next)showFile(next);else{editor.setModel(null);active=null;$('editor').hidden=true;$('empty-editor').hidden=false;$('breadcrumb').textContent=projectLabel();updateCursor()}}renderTabs();if(activity==='explorer')renderSidebar()}
 function focusReplacement(selector,key,value,index=0){const matches=[...document.querySelectorAll(selector)].filter(e=>e.dataset[key]===value);(matches[Math.min(index,matches.length-1)]||document.querySelector('[data-activity=explorer]'))?.focus()}
 function renderTabs(){const bar=$('tabs');bar.replaceChildren(...tabs.map(name=>{const wrap=document.createElement('div');wrap.className='tab'+(active===name?' active':'');const b=button(name+(models.get(name).getValue()!==savedText.get(name)?' •':''),e=>{showFile(name);if(e.detail===0)focusReplacement('#tabs [data-tab]','tab',name)},'tab-open');b.dataset.tab=name;b.setAttribute('aria-current',String(active===name));const x=button('×',e=>{closeTab(name);if(e.detail===0){if(active)focusReplacement('#tabs [data-tab]','tab',active);else document.querySelector('[data-activity=explorer]')?.focus()}},'tab-close');x.setAttribute('aria-label','Close '+name);wrap.append(b,x);return wrap}))}
 function fileRow(name){const b=button('',e=>{const siblings=[...document.querySelectorAll('#sidebar-content [data-file]')].filter(x=>x.dataset.file===name),index=siblings.indexOf(e.currentTarget);showFile(name);if(e.detail===0&&!assets.has(name))focusReplacement('#sidebar-content [data-file]','file',name,Math.max(0,index))},'file-row');b.dataset.file=name;b.setAttribute('aria-current',String(active===name));const icon=text('span',assets.has(name)?(assets.get(name).mime.startsWith('audio/')?'♫':assets.get(name).mime.startsWith('video/')?'▶':'▧'):name.endsWith('.html')?'‹›':name.endsWith('.css')?'#':name.endsWith('.js')?'JS':'·');icon.className='file-icon '+languageFor(name).replace('javascript','js');icon.setAttribute('aria-hidden','true');b.append(icon,text('span',name));if(assets.has(name)&&assets.get(name).mime.startsWith('image/')){const a=assets.get(name),thumb=document.createElement('img');thumb.className='asset-thumb';thumb.alt='';thumb.src='data:'+a.mime+';base64,'+a.base64;b.prepend(thumb)}b.title=name;return b}
 function treeRows(folder='',depth=0){const rows=[];for(const node of tree.children(folder)){const name=node.path,base=name.split('/').at(-1);let b;if(node.kind==='folder'){b=button((expanded.has(name)?'▾ ':'▸ ')+base,e=>{selected=name;if(expanded.has(name))expanded.delete(name);else expanded.add(name);renderSidebar();if(e.detail===0)focusReplacement('#sidebar-content [data-folder]','folder',name)},'file-row folder-row');b.dataset.folder=name;b.setAttribute('aria-expanded',String(expanded.has(name)))}else{b=fileRow(name);b.lastChild.textContent=base}b.style.paddingInlineStart=(10+depth*15)+'px';b.dataset.selected=String(selected===name);rows.push(b);if(node.kind==='folder'&&expanded.has(name))rows.push(...treeRows(name,depth+1))}return rows}
-function renderSearchResults(){const results=$('search-results');if(!results)return;results.replaceChildren();if(!query.trim()){results.append(text('p','Enter a search term.'));return}let n=0;for(const [name,m] of models){for(let i=1;i<=m.getLineCount();i++){const line=m.getLineContent(i),col=line.toLowerCase().indexOf(query.toLowerCase());if(col<0)continue;if(n++>=100)break;results.append(button(name+':'+i+' · '+line.trim().slice(0,90),()=>showFile(name,i,col+1),'search-result'))}if(n>=100)break}if(!n)results.append(text('p','No matches.'))}
+function renderSearchResults(){const results=$('search-results');if(!results)return;results.replaceChildren();if(!query.trim()){results.append(text('p','Enter a search term.'));return}let n=0;for(const [name,m] of models){const lines=sourceLines(m);for(let i=1;i<=lines.length;i++){const line=lines[i-1],col=line.toLowerCase().indexOf(query.toLowerCase());if(col<0)continue;if(n++>=100)break;results.append(button(name+':'+i+' · '+line.trim().slice(0,90),()=>showFile(name,i,col+1),'search-result'))}if(n>=100)break}if(!n)results.append(text('p','No matches.'))}
 function renderSidebar(){const host=$('sidebar-content');$('sidebar-title').textContent=activity.toUpperCase();host.replaceChildren();if(activity==='explorer'){const tools=document.createElement('div');tools.className='file-tools';for(const [label,cmd] of [['New file','newfile'],['New folder','newfolder'],['Import image','importImage'],['Import audio','importAudio'],['Import video','importVideo'],['Rename / move','rename'],['Delete','delete']]){const b=button(label,()=>commands[cmd]());if(['rename','delete'].includes(cmd)&&!tree.get(selected))b.disabled=true;tools.append(b)}host.append(text('h3','OPEN EDITORS'),...tabs.map(fileRow),text('h3',projectLabel().toUpperCase()),tools,button('Project root',e=>{selected='';renderSidebar();if(e.detail===0)document.querySelector('#sidebar-content .root-row')?.focus()},'file-row root-row'),...treeRows());host.append(text('p',selected?'Selected: '+selected:'Selected: project root'));}else if(activity==='search'){const input=document.createElement('input');input.id='project-search';input.setAttribute('aria-label','Search project');input.placeholder='Search all source files';input.value=query;input.oninput=()=>{query=input.value;renderSearchResults()};const results=document.createElement('div');results.id='search-results';host.append(input,results);renderSearchResults()}else if(activity==='run'){host.append(text('p','Run the current preview or choose Preview file for the active HTML file. Local page links, relative CSS and classic scripts use a snapshot of the project. Use trusted code only; full isolation remains pending.'),button('Run website',()=>runPreview()),button('Stop preview',stopPreview),button('Show preview panel',()=>setView('split')))}else if(activity==='learn'){renderLearn(host)}else{const label=text('label','Editor font size ');label.className='setting';const input=document.createElement('input');input.type='number';input.min='11';input.max='24';input.value=font;input.setAttribute('aria-label','Editor font size');input.onchange=()=>{const n=Math.max(11,Math.min(24,Math.round(Number(input.value)||14)));font=n;input.value=n;editor.updateOptions({fontSize:n});persistLayout()};label.append(input);const recoveryLabel=text('label',' Automatic recovery drafts');recoveryLabel.className='setting';const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=draftEnabled;checkbox.setAttribute('aria-label','Automatic recovery drafts');checkbox.onchange=()=>{draftEnabled=checkbox.checked;persistLayout();scheduleDraft()};recoveryLabel.prepend(checkbox);const startup=text('label',' Show welcome page on startup');startup.className='setting';const welcomeCheck=document.createElement('input');welcomeCheck.type='checkbox';welcomeCheck.checked=showWelcomeOnStartup;welcomeCheck.setAttribute('aria-label','Show welcome page on startup');welcomeCheck.onchange=()=>setWelcomePreference(welcomeCheck.checked);startup.prepend(welcomeCheck);host.append(button('Toggle light / dark',()=>commands.theme()),label,recoveryLabel,startup,button('Open Welcome',showWelcome))}}
 
 async function openLearnSample(id,solution=false){
@@ -225,7 +249,7 @@ function renderProblems(host,markers){
  if([...models].some(([path,m])=>m.getLanguageId()!==languageFor(path)))host.append(text('small','Editor diagnostics cover opened files. Choose Check project to load all project languages.'));
  if(!visible.length)host.append(text('p',rows.length?'No diagnostics match these filters.':'No diagnostics reported by the supported checks.'));
  for(const row of visible){const group=document.createElement('div');group.className='diagnostic-entry diagnostic-'+row.level;group.append(text('small',row.level.toUpperCase()+' · '+row.origin));const label=(row.path?row.path+':'+row.line+':'+row.column+' — ':'Project — ')+row.message;
- if(row.path&&models.has(row.path)){const b=button(label,()=>{if(diagnosticTimer&&row.origin==='Project check'){checkProject();return}const m=models.get(row.path);if(!m||row.line>m.getLineCount())return;showFile(row.path,row.line,Math.min(row.column,m.getLineMaxColumn(row.line)))},'problem-row');group.append(b)}else group.append(text('p',label));host.append(group)}
+ if(row.path&&models.has(row.path)){const b=button(label,()=>{if(diagnosticTimer&&row.origin==='Project check'){checkProject();return}const m=models.get(row.path);if(!m||row.line>sourceLines(m).length)return;showFile(row.path,row.line,row.column)},'problem-row');group.append(b)}else group.append(text('p',label));host.append(group)}
  host.append(text('small','Static checks do not execute code or verify external websites. JavaScript-generated links and IDs may differ from source.'));
 }
 $('diagnostics-level').onchange=e=>{diagnosticLevel=e.target.value;renderPanel()};
@@ -261,7 +285,7 @@ function renderInspector(host){
  const computed=document.createElement('section');computed.append(text('h3','Computed CSS'));const values=document.createElement('dl');values.className='inspector-values';for(const [k,v] of Object.entries(i.styles)){values.append(text('dt',k),text('dd',v||'—'))}computed.append(values);layout.append(details,computed);host.append(layout,text('p','Read-only view of the running document. Edit your HTML or CSS in the editor, then Run again.'));
 }
 
-function renderConsole(host){const rows=filterLogs(runtimeLogs,consoleLevel,consoleQuery);$('console-count').textContent=rows.length+' / '+runtimeLogs.length;$('console-clear').disabled=!runtimeLogs.length;if(!rows.length)host.append(text('p',runtimeLogs.length?'No messages match these filters.':'No console messages. Run the website to see output.'));for(const row of rows){const group=document.createElement('div');group.className='console-entry';const p=text('p',row.kind+': '+row.message);p.className='runtime-line runtime-'+row.kind;group.append(p);if(row.location){const {path,line,column}=row.location;const current=models.get(path);if(current&&current.getValue()===runSource[path]){const b=button(path+':'+line+':'+column,()=>{const m=models.get(path);if(!m||m.getValue()!==runSource[path]){renderPanel();return}showFile(path,line,Math.min(column,m.getLineMaxColumn(line)))} ,'console-location');b.title='Open linked script at reported location';group.append(b)}else group.append(text('small',path+':'+line+' — source changed; Run again.'))}else if(row.page)group.append(text('small','Preview: '+row.page));const hint=consoleHints?explainDiagnostic(row.kind,row.message):'';if(hint){const h=text('p',hint);h.className='console-hint';group.append(h)}host.append(group)}}
+function renderConsole(host){const rows=filterLogs(runtimeLogs,consoleLevel,consoleQuery);$('console-count').textContent=rows.length+' / '+runtimeLogs.length;$('console-clear').disabled=!runtimeLogs.length;if(!rows.length)host.append(text('p',runtimeLogs.length?'No messages match these filters.':'No console messages. Run the website to see output.'));for(const row of rows){const group=document.createElement('div');group.className='console-entry';const p=text('p',row.kind+': '+row.message);p.className='runtime-line runtime-'+row.kind;group.append(p);if(row.location){const {path,line,column}=row.location;const current=models.get(path);if(current&&current.getValue()===runSource[path]){const b=button(path+':'+line+':'+column,()=>{const m=models.get(path);if(!m||m.getValue()!==runSource[path]){renderPanel();return}showFile(path,line,column)} ,'console-location');b.title='Open linked script at reported location';group.append(b)}else group.append(text('small',path+':'+line+' — source changed; Run again.'))}else if(row.page)group.append(text('small','Preview: '+row.page));const hint=consoleHints?explainDiagnostic(row.kind,row.message):'';if(hint){const h=text('p',hint);h.className='console-hint';group.append(h)}host.append(group)}}
 $('console-level').onchange=e=>{consoleLevel=e.target.value;renderPanel()};$('console-query').oninput=e=>{consoleQuery=e.target.value;renderPanel()};$('console-hints').onchange=e=>{consoleHints=e.target.checked;renderPanel()};$('console-clear').onclick=()=>{runtimeLogs=[];renderPanel()};
 function note(s){output.push(s);if(panel==='output')renderPanel()}
 function download(){if(assets.size){projectError(Error('Source JSON is text-only. Use project backup or website ZIP to retain images.'));return}const url=URL.createObjectURL(new Blob([JSON.stringify(allSource(),null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=safeFilename()+'-source.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note('Downloaded source JSON.')}
@@ -275,14 +299,18 @@ async function loadProject(raw,id,rev){
  const data=validateProject(raw),nextTree=ProjectTree.restore(data.entries),newModels=new Map(),nextEpoch=epoch+1;
  if(data.learning)await ensureLessons();
  await ensureEditor();
- // Prepare every model before touching the active workspace.
- try{for(const n of data.entries.filter(x=>x.kind==='file'&&!x.asset)){const m=monaco.editor.createModel(n.text,'plaintext',monaco.Uri.from({scheme:'file',path:'/workbench-'+nextEpoch+'/'+n.path}));newModels.set(n.path,m)}}catch(e){for(const m of newModels.values())m.dispose();throw e}
+ // Prepare the active editor before touching the current workspace.
+ for(const n of data.entries){
+  if(n.kind==='file'&&!n.asset)newModels.set(n.path,sourceEntry(n.path,n.text,nextEpoch));
+ }
+ const initial=data.workspace.active;
+ if(initial)newModels.set(initial,editableModel(newModels.get(initial)));
  const l=data.learning;learnId=l?.lesson??null;learnSolution=l?.solution??false;const keys=l?learningSteps(l.lesson,l.solution):[];learnStep=l?keys.indexOf(l.step):0;learnCompleted=new Set(l?l.checked.map(k=>keys.indexOf(k)):[]);learnTargets=l?{...l.targets}:{};rotateDraft();stopPreview();runtimeLogs=[];runSource={};
  // Discard the prior project's checks before rendering the replacement.
  clearTimeout(diagnosticTimer);diagnosticTimer=null;
  projectChecks={issues:[],truncated:false,htmlFiles:0};
  editor.setModel(null);for(const m of models.values())m.dispose();models.clear();assets.clear();for(const n of data.entries)if(n.asset)assets.set(n.path,n.asset);views.clear();epoch=nextEpoch;tree=nextTree;name=data.name;projectId=id;revision=rev;savedText=new Map(data.entries.filter(n=>n.kind==='file').map(n=>[n.path,n.text]));baseline=contentSignature(data);
- for(const [path,m] of newModels){models.set(path,m);m.onDidChangeContent(()=>{updateDirty();renderTabs();if(activity==='search')renderSearchResults()})}
+ for(const [path,m] of newModels)models.set(path,m);
  tabs=[...data.workspace.tabs];active=null;expanded=new Set(data.workspace.expanded);selected=data.workspace.selected;
  if(data.workspace.active){showFile(data.workspace.active);if(data.workspace.cursor)editor.setPosition(editor.getModel().validatePosition(data.workspace.cursor));selected=data.workspace.selected}else setNoActive();
  refreshProject();clearProjectMessage();if(l){activity='learn';sidebar=true;if(expandedPreview){expandedPreview=null;syncExpandPreview()}view='split';renderSidebar();applyLayout();scrollToActiveLearn()}else if(activity==='learn')renderSidebar();hideWelcome();
