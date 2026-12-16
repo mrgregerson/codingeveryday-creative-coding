@@ -26,3 +26,7 @@ await writeFile('dist/_headers',[
 await writeFile('dist/robots.txt','User-agent: *\nDisallow: /\n');
 await writeFile('dist/release.json',JSON.stringify({version:'WS-LANG-02E',verifiedBaseline:'b2ee2efcf2a60372b812fe05e6edb778a4c6ebb6',candidateParent:'b2ee2efcf2a60372b812fe05e6edb778a4c6ebb6',hostingCommit:process.env.CF_PAGES_COMMIT_SHA||process.env.GITHUB_SHA||null,developmentOnly:true},null,2)+'\n');
 console.log('Professional workbench hosting output prepared in dist; index.html opens full workbench.');
+
+// Museum Picks loads its local SQLite worker only on Run.
+await mkdir('dist/museum-sqlite',{recursive:true});
+for(const asset of ['LICENSE','sql-wasm.js','sql-wasm.wasm','starter.sql','poll-worker.js'])await copyFile('museum-sqlite/'+asset,'dist/museum-sqlite/'+asset);

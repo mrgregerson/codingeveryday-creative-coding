@@ -7,7 +7,7 @@ export const ZIP_LIMIT=8_000_000,EXPANDED_LIMIT=6_000_000;
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 const table=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
 export function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=table[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0}
-const allowed=/\.(html?|css|m?js|ts|json|txt|md|svg|xml|csv|webmanifest)$/i;
+const allowed=/\.(html?|css|m?js|ts|json|txt|md|svg|xml|csv|sql|webmanifest)$/i;
 function textPath(path){if(!allowed.test(path))throw Error('Unsupported file type in ZIP: '+path+'. Only web/text source is supported in this pass.');}
 function assertText(s){if(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(s))throw Error('Binary or unsupported control characters in source.');}
 function fail(message){throw Error('Invalid or unsupported ZIP: '+message)}
