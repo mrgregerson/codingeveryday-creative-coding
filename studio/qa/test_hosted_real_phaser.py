@@ -16,7 +16,8 @@ try:
   page.goto('http://127.0.0.1:'+str(server.server_port)+'/',wait_until='load')
   # Web Studio opens a blank website by design. Select a guided Phaser project first.
   page.locator('#toggle-tutorials').click()
-  page.locator('#projectSelect').select_option('endless-runner-phaser')
+  page.locator('[data-project="endless-runner-phaser"]').click()
+  page.locator('#start-guide').click()
   page.locator('#runtimePanel').wait_for(state='visible')
   if not page.locator('#runtimePanel').evaluate('(el) => el.open'):
    page.locator('#runtimePanel summary').click()
@@ -31,6 +32,7 @@ try:
    page.locator('#runtimePanel summary').click()
   steps=page.evaluate('STUDIO_PHASER_PROJECT.lessons.map(l=>l.complete["main.ts"])')
   for i,source in enumerate(steps):
+   page.locator('#show-steps').click()
    page.locator('#nav button').nth(i).click()
    page.locator('#code').fill(source.replace('new Phaser.Game(config);','(window as any).__qaGame = new Phaser.Game(config);'))
    page.locator('#run').click()
@@ -44,6 +46,7 @@ try:
   page.locator('#run').click()
   page.wait_for_function('document.getElementById("console").textContent.includes("ready: Phaser game canvas created.")',timeout=16000)
   saved=page.locator('#code').input_value()
+  page.locator('#show-steps').click()
   page.locator('#nav button').nth(0).click()
   assert page.locator('#code').input_value()==saved
   page.locator('#export').click()
