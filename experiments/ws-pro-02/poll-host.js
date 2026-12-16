@@ -38,7 +38,10 @@ export function pollSession(frame,workerPath,feedback=()=>{}){
      if(current===version)target.postMessage({kind:'museum-result',error:error.message},'*');
    }finally{if(current===version)busy=false}
  });
- return {stop,clear(){stop();votes=[]},get count(){return votes.length},
+ return {stop,snapshot(){return {format:'museum-picks-v1',votes:[...votes]}},restore(raw){
+     if(raw?.format!=='museum-picks-v1'||!Array.isArray(raw.votes)||raw.votes.length>500||!raw.votes.every(v=>[1,2,3].includes(v)))throw Error('Choose a valid Museum Picks vote file.');
+     stop();votes=[...raw.votes];
+   },clear(){stop();votes=[]},get count(){return votes.length},
    async run(source){stop();sql=source;const current=version;busy=true;
      try{return await query(votes)}finally{if(version===current)busy=false}
    }};

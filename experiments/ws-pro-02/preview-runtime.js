@@ -1,3 +1,4 @@
+import {installData} from './project-data.js';
 // A disposable, opaque-origin preview. Not a hardened runtime or a full virtual web server.
 import {usesPhaser,requirePhaserLicense,PHASER_PATH,verifiedPhaserText} from './managed-phaser.js';
 import {validateImages} from './media-codec.js';
@@ -33,7 +34,7 @@ export function resolvePage(href,files,from='index.html'){
  if(fragment.length>240||/[\u0000-\u001f\u007f]/.test(fragment))return null;
  return {path:name,fragment};
 }
-function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet,collect,styles,sides){
+function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet,collect,styles,sides,installData){
  const nativeSend=parent.postMessage.bind(parent);let count=0;
  const sourcePaths=new Map();
  function findLocation(stack,filename,line,column){
@@ -67,6 +68,7 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet,col
  let refreshTimer;function scheduleInspection(){if(!inspecting||!selectedElement)return;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(selectedElement?.isConnected)publishInspection();else clearOutline()},100)}
  window.addEventListener('resize',scheduleInspection);window.addEventListener('scroll',scheduleInspection,true);
  const objectUrls=new Map();
+ window.projectData=installData(files);
  function mediaUrl(raw,from=page,kind='image'){
   if(typeof raw!=='string')return null;
   const path=resolve(raw,assets,from),asset=path&&assets[path];
@@ -166,7 +168,7 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet,col
  }catch(e){send('error',String(e))}
 }
 export function makePreview(files,token,page='index.html',fragment='',assets={}){
- return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveLocal.toString()+','+encode(page)+',' +encode(fragment)+',' +encode(assets)+','+rewriteCssImages.toString()+',' +rewriteSrcset.toString()+','+collectElement.toString()+','+encode(INSPECT_STYLES)+','+encode(BOX_SIDES)+');<\/script></body></html>';
+ return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+PREVIEW_CSP+'"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>('+boot.toString()+')('+encode(files)+','+encode(token)+','+resolveLocal.toString()+','+encode(page)+',' +encode(fragment)+',' +encode(assets)+','+rewriteCssImages.toString()+',' +rewriteSrcset.toString()+','+collectElement.toString()+','+encode(INSPECT_STYLES)+','+encode(BOX_SIDES)+','+installData.toString()+');<\/script></body></html>';
 }
 export function createPreview(host,onMessage,onLocation=()=>{},onInspection=()=>{}){
  let frame=null,token='',timer=null,received=0,data=null,images={},history=[],position=-1,inspectionReceived=0,inspectionEnabled=false;

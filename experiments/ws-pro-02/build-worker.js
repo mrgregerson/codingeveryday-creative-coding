@@ -70,7 +70,8 @@ function compile(files,entry,libs){
      });
    }
  };
- const program=ts.createProgram(['/src/'+entry],options,host);
+ sources.set('/project-data.d.ts',ts.createSourceFile('/project-data.d.ts','declare const projectData: { json<T=unknown>(path:string):T; csv(path:string):Record<string,string>[] };',options.target));
+ const program=ts.createProgram(['/project-data.d.ts','/src/'+entry],options,host);
  for(const path of graph.keys()){
    const sf=sources.get('/src/'+path);
    for(const d of program.getSyntacticDiagnostics(sf))report('Syntax',d);

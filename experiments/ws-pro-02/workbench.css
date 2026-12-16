@@ -195,3 +195,17 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
 #build-now:hover,.build-jump:hover{background:#084f7b}
 #preview-host .build-jump{align-self:flex-start;margin:20px;max-width:90%;white-space:normal;overflow-wrap:anywhere}
 #build-tools button:disabled{opacity:.55}
+
+#project-data[hidden],#panel-content[hidden]{display:none}
+#project-data{flex:1;overflow:auto;padding:6px 10px;font-size:13px}
+.data-tools{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:5px}
+.data-tools button,.data-tools select,#data-query{border:1px solid var(--border);background:var(--bg);color:var(--text);padding:4px 7px;font:inherit}
+#data-file{max-width:210px}
+#data-query{flex:1;min-width:170px;font:13px monospace;resize:vertical}
+#data-run{background:#006b85;color:white}
+.data-hint{color:var(--muted)}
+#data-status{display:block;margin:4px 0;font-weight:600;overflow-wrap:anywhere}
+#data-grid table{border-collapse:collapse;min-width:55%;text-align:left}
+#data-grid th,#data-grid td{padding:3px 12px;border:1px solid var(--border);max-width:360px;overflow-wrap:anywhere;white-space:pre-wrap}
+#data-grid th{background:var(--bg)}
+.panel-tabs{overflow-x:auto}
