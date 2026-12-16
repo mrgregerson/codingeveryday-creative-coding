@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Museum Picks · Web Studio · SQLite preview</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:48rem;padding:clamp(12px,4vw,36px);font:1rem/1.5 system-ui;color:#132f36;background:#f3f5ed}
+header,footer,.row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center}header{justify-content:space-between;color:#13655f;font-weight:700}
+h1{font:700 clamp(2rem,7vw,3rem) Georgia;margin:1rem 0}section{background:white;border:1px solid #cbd9d3;border-radius:16px;padding:1rem;margin:1rem 0}
+button,select{font:inherit;padding:.55em .85em;border:1px solid #15645c;background:white;color:#11574f;border-radius:9px}
+button{cursor:pointer;font-weight:600}button:disabled{opacity:.55;cursor:default}#vote,#run{background:#105b53;color:white}
+textarea{display:block;width:100%;resize:vertical;font:1rem/1.45 monospace;background:#142f39;color:#fff6d5;padding:.8rem;border-radius:9px;margin:.6rem 0}
+table{width:100%;text-align:left;border-collapse:collapse;overflow-wrap:anywhere}td,th{padding:.45rem;border-bottom:1px solid #dde5dc}
+#status{font-weight:600}small{display:block;margin-top:.7rem}label{font-weight:600}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #c75400}
+</style>
+<header><span>MUSEUM PICKS · Web Studio</span><span>SQLite · Session only</span></header>
+<h1>Which exhibit should return?</h1>
+<section><div class="row"><label for="choice">Exhibit</label><select id="choice"></select><button id="vote" disabled>Vote</button></div>
+<p id="status" role="status">Opening the sample…</p>
+<table aria-label="Vote totals"><thead><tr><th>Exhibit</th><th>Votes</th></tr></thead><tbody id="tally"></tbody></table>
+<small>Starts with three sample votes. Closing this page clears your changes.</small></section>
+<section><label for="sql">Explore the tally</label>
+<textarea id="sql" spellcheck="false" rows="6"></textarea>
+<div class="row"><button id="run" disabled>Run query</button><button id="slow" disabled>Try slow query</button><button id="stop" disabled>Stop</button></div>
+<small>Queries run on a practice copy. Try stopping a slow query. Your votes stay intact.</small>
+<table aria-label="Query result" id="output"></table></section>
+<footer><button id="reset">Reset sample</button><span id="time"></span></footer>
+<script src="app.js"></script></html>

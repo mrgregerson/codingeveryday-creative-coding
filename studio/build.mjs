@@ -35,3 +35,9 @@ console.log('Published Game Studio preview entry at dist/interactive/.');
 
 await mkdir('dist/shared',{recursive:true});
 for(const f of ['index.html','player.css','player.js'])await copyFile('shared/'+f,'dist/shared/'+f);
+
+// WS-SQL-01A: standalone preview only. No startup imports.
+await mkdir("dist/museum-sqlite",{recursive:true});
+for (const asset of ["app.js","index.html","LICENSE","results.sql","sql-wasm.js","starter.sql","worker.js","sql-wasm.wasm"]) {
+  await copyFile("museum-sqlite/"+asset, "dist/museum-sqlite/"+asset);
+}
