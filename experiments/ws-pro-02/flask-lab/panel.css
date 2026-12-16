@@ -1,0 +1,30 @@
+#flask-lab{width:min(1100px,96vw);max-width:96vw;max-height:94dvh;overflow:auto;padding:0;border-radius:10px;line-height:1.45;background:var(--bg);box-shadow:0 16px 65px #0005;--accent:#79dbc6;--tint:#143d3a}
+:root[data-theme=light] #flask-lab{--accent:#126653;--tint:#daf4ed}
+#flask-lab header,#flask-lab .fl-row,#flask-lab .fl-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#flask-lab header{justify-content:space-between;background:var(--surface);border-bottom:1px solid var(--border);padding:15px 22px}
+#flask-lab h1,#flask-lab h2{margin:0;font-weight:600}
+#flask-lab h1{font-size:23px}
+#flask-lab h2{font-size:16px}
+#flask-lab small{font-size:11px;font-weight:650;letter-spacing:.09em;color:var(--accent)}
+#flask-lab h2 small{float:right;margin-top:4px}
+#flask-lab .fl-body{padding:18px 22px}
+#flask-lab .fl-grid,#flask-lab .fl-stack,#flask-lab .fl-pair,#flask-lab ol{display:grid;gap:14px;min-width:0}
+#flask-lab .fl-grid{grid-template-columns:1fr 1fr;margin:16px 0}
+#flask-lab section{padding:16px;border:1px solid var(--border);border-radius:7px;background:var(--surface);min-width:0}
+#flask-lab button,#flask-lab input{padding:7px 12px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:var(--text)}
+#flask-lab button:hover:enabled{border-color:var(--accent)}
+#flask-lab .fl-primary{color:white;background:#106b5c;border-color:#228974}
+#flask-lab [aria-pressed=true],#flask-result{background:var(--tint);color:var(--accent)}
+#flask-lab input{width:6rem;flex:1}
+#flask-lab .fl-row{margin-top:8px}
+#flask-result{font-weight:600;border-radius:5px;padding:9px 12px;margin-bottom:0}
+#flask-lab .fl-pair{grid-template-columns:1fr 1fr;margin:12px 0}
+#flask-lab .fl-pair>*{min-width:0;overflow-wrap:anywhere}
+#flask-lab .fl-pair strong{display:block;font-size:15px;margin:4px 0}
+#flask-lab .fl-pair code,#flask-status,#flask-reason{color:var(--muted)}
+#flask-lab pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;font:13px/1.55 monospace;background:var(--bg);border-radius:5px;padding:12px;max-height:22rem;margin:10px 0 0;tab-size:4}
+#flask-lab summary{cursor:pointer;color:var(--accent)}
+#flask-lab ol{grid-template-columns:repeat(3,1fr);margin:10px 0 0;padding:0;list-style-position:inside}
+#flask-lab li::marker{color:var(--accent);font-weight:bold}
+@media(max-width:820px){#flask-lab .fl-grid,#flask-lab ol{grid-template-columns:1fr}#flask-lab header,#flask-lab .fl-body{padding:12px}#flask-lab section{padding:12px}}
+@media(max-width:420px){#flask-lab .fl-pair{grid-template-columns:1fr}}

@@ -1,7 +1,17 @@
-"""Shared ticket rule for all three environments."""
+"""Calculate the price or return None for an invalid count."""
+
 def total(raw):
     raw = raw.strip()
-    if not 1 <= len(raw) <= 2 or any(c not in "0123456789" for c in raw):
+    if not 1 <= len(raw) <= 2:
         return None
+
+    for character in raw:
+        if character not in "0123456789":
+            return None
+
     count = int(raw)
-    return 4 * count if count <= 30 else None
+    if count > 30:
+        return None
+
+    price = 4
+    return count * price

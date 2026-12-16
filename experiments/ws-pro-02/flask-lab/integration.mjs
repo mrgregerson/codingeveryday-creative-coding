@@ -1,0 +1,85 @@
+// Run against a staged development build. See README.md.
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+const p=await browser.newPage({viewport:{width:1366,height:768}});
+p.setDefaultTimeout(40000);
+const errors=[],requests=[];
+p.on('pageerror',e=>errors.push(e.message));
+p.on('request',r=>requests.push(new URL(r.url()).pathname));
+const labRequests=()=>requests.filter(s=>s.includes('/flask-lab/'));
+const button=id=>p.locator('#flask-'+id);
+const click=id=>button(id).click();
+const wait=async text=>p.waitForFunction(t=>document.querySelector('#flask-status')?.textContent.includes(t),text);
+const value=id=>button(id).textContent();
+const command=id=>p.locator('[data-command="'+id+'"]').first().evaluate(b=>b.click());
+async function closed(){
+ await p.waitForFunction(()=>!document.querySelector('#flask-lab')&&document.activeElement.id==='flask-launch');
+}
+try{
+ await p.goto(process.argv[2]||'http://127.0.0.1:4173/workbench.html');
+ await button('launch').focus();await p.keyboard.press('Enter');
+ await button('start').waitFor();
+ assert(await button('start').evaluate(b=>b===document.activeElement));
+ assert.match(await value('status'),/13 MB/);
+ assert.match(await value('source'),/@app.route/);
+ await p.click('[data-file-name="tickets.py"]');
+ assert.match(await value('source'),/def total/);
+ assert.match(await value('source'),/if count > 30/);
+ await p.keyboard.press('Control+Shift+f');
+ assert.equal(p.workers().length,0);
+ assert(!requests.some(s=>/editor\.main-|pyodide|micropython|flask\.zip/.test(s)));
+ assert.deepEqual(labRequests(),[]);
+ console.log('No engine or editor on Welcome or source review');
+ await click('start');await wait('request 1');
+ assert.equal(await value('request'),'GET /tickets');
+ assert.equal(await value('code'),'200 OK');
+ assert.match(await value('html'),/<form/);
+ const loaded=labRequests().length;
+ assert.equal(labRequests().filter(s=>s.endsWith('.wasm')).length,1);
+ const cases=[['7','28'],['0','0'],['',null],['-1',null],['seven',null],['2.5',null],['30','120'],['31',null]];
+ let n=1;
+ for(const [raw,total] of cases){
+  await button('count').fill(raw);
+  await button('count').press('Enter');await wait('request '+(++n));
+  assert.equal(await value('request'),'POST /tickets');
+  assert.equal(await value('body'),'count='+raw);
+  assert.equal(await value('code'),total?'200 OK':'400 Bad Request');
+  assert.equal(await value('result'),total?'Total cost: $'+total:'Enter 0 to 30 whole tickets.');
+  if(n===2&&process.env.LAB_SCREENSHOT)await p.screenshot({path:process.env.LAB_SCREENSHOT});
+ }
+ await button('count').fill('<b>5</b>');
+ await button('count').press('Enter');await wait('request 10');
+ assert.match(await value('html'),/&lt;b&gt;5&lt;\/b&gt;/);
+ assert.equal(await button('html').locator('b').count(),0);
+ await click('get');await wait('request 11');
+ assert.equal(await value('request'),'GET /tickets');
+ assert.equal(labRequests().length,loaded);
+ assert.equal(p.workers().length,1);
+ console.log('GET, eight POST cases, GET again, single worker, no extra downloads');
+ await p.setViewportSize({width:390,height:844});
+ assert(await button('lab').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+ await click('stop');
+ assert.equal(await value('html'),'');
+ assert.equal(await button('count').inputValue(),'7');
+ await p.keyboard.press('Escape');await closed();
+ await p.setViewportSize({width:1366,height:768});
+ await p.click('#welcome-continue');await p.waitForSelector('.monaco-editor');
+ await p.keyboard.press('Control+Home');await p.keyboard.insertText('<!-- unsaved 02C -->');
+ await command('welcome');await click('launch');
+ await p.route('**/flask.zip',r=>r.abort(),{times:1});
+ await click('start');await wait('could not load');
+ await click('start');await wait('request 1');
+ await click('close');await closed();
+ await p.click('#welcome-continue');
+ const [backup]=await Promise.all([p.waitForEvent('download'),command('backup')]);
+ const project=JSON.parse(await readFile(await backup.path(),'utf8'));
+ assert(project.entries.some(x=>x.text?.includes('unsaved 02C')));
+ await command('welcome');await click('launch');
+ await click('start');await click('stop');await p.waitForTimeout(500);
+ assert.match(await value('status'),/Stopped/);
+ assert(!p.workers().some(w=>w.url().includes('flask-lab/worker.js')));
+ assert.deepEqual(errors,[]);
+ console.log('Mobile width, keyboard, interrupted download, retry, unsaved work and Stop passed');
+}finally{await browser.close()}

@@ -517,7 +517,7 @@ for(const b of document.querySelectorAll('[data-activity]'))b.onclick=()=>enterW
 for(const b of document.querySelectorAll('[data-panel]'))b.onclick=()=>{panel=b.dataset.panel;if(panel!=='inspector'&&inspectEnabled)toggleInspector(false);renderPanel()};
 document.querySelector('.menubar').addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.open)document.querySelectorAll('.menubar details[open]').forEach(x=>{if(x!==e.target)x.open=false})},true);
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menubar'))document.querySelectorAll('.menubar details[open]').forEach(x=>x.open=false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.menubar details[open]').forEach(x=>x.open=false);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.stopPropagation();if(!document.querySelector('dialog[open]')){enterWorkspace(()=>e.shiftKey?nameDialog('saveas'):saveProject())}}if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();enterWorkspace(()=>{hideWelcome();activity='search';sidebar=true;renderSidebar();applyLayout();$('project-search')?.focus()})}},true);
+document.addEventListener('keydown',e=>{if(document.getElementById('flask-lab')?.open)return;if(e.key==='Escape')document.querySelectorAll('.menubar details[open]').forEach(x=>x.open=false);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.stopPropagation();if(!document.querySelector('dialog[open]')){enterWorkspace(()=>e.shiftKey?nameDialog('saveas'):saveProject())}}if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();enterWorkspace(()=>{hideWelcome();activity='search';sidebar=true;renderSidebar();applyLayout();$('project-search')?.focus()})}},true);
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 function grip(id,property,measure,min,max,axis,sign){const el=$(id);const apply=v=>{const n=Math.round(Math.max(min,Math.min(max(),v)));wb.style.setProperty(property,n+'px');el.setAttribute('aria-valuenow',String(n));editor?.layout()};el.setAttribute('aria-valuemin',String(min));el.setAttribute('aria-valuemax',String(max()));el.setAttribute('aria-valuenow',String(Math.round(measure())));el.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();el.setPointerCapture(e.pointerId);const start=axis==='x'?e.clientX:e.clientY,value=measure();const move=a=>apply(value+sign*((axis==='x'?a.clientX:a.clientY)-start));const finish=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',finish);el.removeEventListener('pointercancel',finish)};el.addEventListener('pointermove',move);el.addEventListener('pointerup',finish);el.addEventListener('pointercancel',finish)});el.addEventListener('keydown',e=>{const neg=axis==='x'?'ArrowLeft':'ArrowUp',pos=axis==='x'?'ArrowRight':'ArrowDown';if(e.key===neg||e.key===pos){e.preventDefault();apply(measure()+sign*(e.key===pos?16:-16))}})}
 grip('sidebar-grip','--sidebar-width',()=>$('sidebar').getBoundingClientRect().width,120,()=>Math.max(120,Math.min(420,wb.clientWidth-300)),'x',1);
@@ -534,6 +534,22 @@ const templates=[['club','Multi-page website'],['portable','Portfolio website'],
 async function openWelcomeTemplate(id,label){if(busy)return;busy=true;try{await ensureLessons();const project=await verifyProjectImages(lessons.buildLearnProject(id));if(!canDiscard())return;await loadProject({...project,name:label},null,null);baseline='';updateDirty();activity='explorer';sidebar=true;setView('split');renderSidebar();$('project-message').textContent='Template opened as an editable unsaved copy. Run when ready.';note('Opened template '+label)}catch(e){projectError(e);if(welcomeActive)$('welcome-message').textContent=e.message}finally{busy=false}}
 function applyWelcomePreset(preset){if(busy)return;if(expandedPreview){expandedPreview=null;syncExpandPreview()}activity=preset==='learning'?'learn':'explorer';sidebar=true;bottom=preset==='development';view=preset==='development'?'code':'split';if(preset==='development')panel='problems';renderSidebar();applyLayout();renderPanel();hideWelcome(true)}
 function initWelcome(){
+ if(import.meta.env.VITE_FLASK_LAB==='1'){
+  const launch=document.createElement('button');
+  launch.id='flask-launch';
+  launch.textContent='Flask Lab · Museum tickets';
+  $('welcome-templates-toggle').before(launch);
+  launch.onclick=async()=>{
+   if(busy||launch.disabled)return;
+   launch.disabled=true;
+   try{
+    const {openLab}=await import('./flask-lab/panel.js');
+    if(welcomeActive&&!busy)openLab(launch);
+   }catch{
+    $('welcome-message').textContent='Could not load Flask Lab. Reconnect and try again.';
+   }finally{launch.disabled=false}
+  };
+ }
  $('welcome-close').onclick=()=>enterWorkspace(()=>{hideWelcome(true);editor.focus()});$('welcome-continue').onclick=()=>enterWorkspace(()=>{hideWelcome(true);editor.focus()});$('welcome-startup').onchange=e=>setWelcomePreference(e.target.checked);
  $('welcome-templates-toggle').onclick=()=>{const h=$('welcome-templates');h.hidden=!h.hidden;$('welcome-templates-toggle').setAttribute('aria-expanded',String(!h.hidden))};
  for(const [id,label] of templates)$('welcome-templates').append(button(label,()=>openWelcomeTemplate(id,label)));

@@ -20,6 +20,8 @@ def submit(is_get,raw):
     calls += 1
     response = client.get('/tickets') if is_get else client.post('/tickets',data={'count': raw})
     return json.dumps(dict(status=response.status_code,html=response.get_data(as_text=True),
+                           method=response.request.method,path=response.request.path,
+                           contentType=response.content_type,statusText=response.status,
                            calls=calls,version=sys.version.split()[0]))
 `);
  return py;
