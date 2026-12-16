@@ -26,7 +26,14 @@ try{
  assert.match(await value('source'),/@app.route/);
  await p.click('[data-file-name="tickets.py"]');
  assert.match(await value('source'),/def total/);
- assert.match(await value('source'),/if count > 30/);
+ assert.match(await value('source'),/CAPACITY = 30/);
+ for(const [key,bad] of [['price','-1'],['price','100'],['price','2.5'],['capacity','0'],['capacity','100'],['capacity','']]){
+  await button(key).fill(bad);await click('apply');
+  assert(await button('start').isDisabled());await click('restore');
+ }
+ await button('price').fill('8');await click('apply');
+ assert.match(await value('source'),/PRICE = 8/);
+ await click('restore');
  await p.keyboard.press('Control+Shift+f');
  assert.equal(p.workers().length,0);
  assert(!requests.some(s=>/editor\.main-|pyodide|micropython|flask\.zip/.test(s)));
@@ -58,9 +65,61 @@ try{
  assert.equal(labRequests().length,loaded);
  assert.equal(p.workers().length,1);
  console.log('GET, eight POST cases, GET again, single worker, no extra downloads');
+ const engine=p.workers()[0];
+ let sequence=11;
+ async function submit(raw,expected,code='200 OK'){
+  await button('count').fill(raw);
+  await button('count').press('Enter');await wait('request '+(++sequence));
+  assert.equal(await value('code'),code);
+  assert.equal(await value('result'),expected);
+ }
+ await button('price').fill('5');await button('capacity').fill('12');
+ assert(await button('count').isDisabled());
+ await click('apply');
+ assert.equal(await value('html'),'');
+ assert.match(await value('source'),/PRICE = 5/);
+ assert.match(await value('source'),/CAPACITY = 12/);
+ await submit('7','Total cost: $35');
+ await submit('12','Total cost: $60');
+ await submit('13','Enter 0 to 12 whole tickets.','400 Bad Request');
+ if(process.env.RULE_SCREENSHOT){
+  await button('discount').selectOption('fifth');
+  await button('message').fill('Please choose 0 to 12 tickets.');
+  await click('apply');
+  await submit('10','Total cost: $40');
+  await p.setViewportSize({width:1366,height:1000});
+  await p.screenshot({path:process.env.RULE_SCREENSHOT});
+  await p.setViewportSize({width:1366,height:768});
+ }
+ const custom='Try again <b>please</b> "hello" {{7*7}}';
+ await button('discount').selectOption('fifth');
+ await button('message').fill(custom);
+ await click('apply');
+ assert.match(await value('source'),/FIFTH_FREE = True/);
+ assert((await value('source')).includes(JSON.stringify(custom)));
+ assert.equal(await button('source').locator('b').count(),0);
+ await submit('9','Total cost: $40');await submit('10','Total cost: $40');
+
+ await submit('13',custom,'400 Bad Request');
+ assert.match(await value('html'),/&lt;b&gt;please&lt;\/b&gt;/);
+ assert.equal(await button('result').locator('b').count(),0);
+ await click('get');await wait('request '+(++sequence));
+ assert.match(await value('html'),/\$5 per visitor · 0 to 12 tickets/);
+ await button('price').fill('0');await button('capacity').fill('99');await click('apply');
+ await submit('99','Total cost: $0');
+ await click('restore');
+ assert.equal(await button('source').locator('mark').count(),0);
+ assert.equal(await button('message').inputValue(),'');
+ assert.equal(await button('discount').inputValue(),'none');
+ assert.equal(await button('count').inputValue(),'7');
+ await submit('10','Total cost: $40');
+ await submit('30','Total cost: $120');await submit('31','Enter 0 to 30 whole tickets.','400 Bad Request');
+ assert.equal(p.workers()[0],engine);assert.equal(labRequests().length,loaded);
+ console.log('Price, capacity, free tickets, text escaping, source, original rules and same worker passed');
  await p.setViewportSize({width:390,height:844});
  assert(await button('lab').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
- await click('stop');
+ await button('capacity').fill('8');await click('apply');
+ await click('stop');assert.equal(await button('capacity').inputValue(),'30');
  assert.equal(await value('html'),'');
  assert.equal(await button('count').inputValue(),'7');
  await p.keyboard.press('Escape');await closed();
@@ -68,9 +127,12 @@ try{
  await p.click('#welcome-continue');await p.waitForSelector('.monaco-editor');
  await p.keyboard.press('Control+Home');await p.keyboard.insertText('<!-- unsaved 02C -->');
  await command('welcome');await click('launch');
+ await button('capacity').fill('15');await click('apply');
  await p.route('**/flask.zip',r=>r.abort(),{times:1});
  await click('start');await wait('could not load');
+ assert.equal(await button('capacity').inputValue(),'15');
  await click('start');await wait('request 1');
+ assert.match(await value('html'),/0 to 15 tickets/);
  await click('close');await closed();
  await p.click('#welcome-continue');
  const [backup]=await Promise.all([p.waitForEvent('download'),command('backup')]);

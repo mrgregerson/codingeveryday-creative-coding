@@ -8,13 +8,27 @@
   <button id="flask-stop" disabled>Stop and reset</button>
   <span id="flask-status" role="status">About 13 MB on first start. Python runs in this tab.</span>
  </div>
+ <section class="fl-experiment">
+  <h2>Change the rules</h2>
+  <form id="flask-rules">
+   <fieldset id="flask-fields">
+    <label>Price ($0–99)<input id="flask-price" type="number" required min="0" max="99" step="1" value="4"></label>
+    <label>Capacity (1–99)<input id="flask-capacity" type="number" required min="1" max="99" step="1" value="30"></label>
+    <label>Calculation<select id="flask-discount"><option value="none">Standard price</option><option value="fifth">Every fifth ticket free</option></select></label>
+    <label class="fl-message">Invalid count message<input id="flask-message" maxlength="100" placeholder="Automatic message"></label>
+    <button class="fl-primary" id="flask-apply">Apply rules</button>
+    <button type="button" id="flask-restore">Restore original</button>
+   </fieldset>
+  </form>
+  <div id="flask-rule-note" role="status">Apply changes to see them in tickets.py. Leave the message blank for an automatic hint.</div>
+ </section>
  <div class="fl-grid">
   <div class="fl-stack">
    <section>
     <h2>Try the ticket form</h2>
-    <p>Each visitor pays <b>$4</b>. Predict the total for seven visitors before submitting.</p>
+    <p id="flask-summary">$4 per visitor · Standard price</p>
     <form id="flask-form">
-     <label for="flask-count">Number of tickets · 0 to 30</label>
+     <label id="flask-label" for="flask-count">Number of tickets · 0 to 30</label>
      <div class="fl-row"><input id="flask-count" name="count" maxlength="24" value="7" autocomplete="off" disabled>
      <button class="fl-primary" disabled>Send POST</button>
      <button type="button" id="flask-get" disabled>Send GET</button></div>
@@ -38,11 +52,11 @@
   </section>
  </div>
  <section class="fl-guide">
-  <h2>Follow the request</h2>
+  <h2>Try an experiment</h2>
   <ol>
-   <li><b>Find the route.</b> Look for <code>/tickets</code> in app.py. What does GET return?</li>
-   <li><b>Test the boundary.</b> Send 30, then 31. Which line in tickets.py makes the difference?</li>
-   <li><b>Explain the result.</b> Try zero and a blank. Why can a 400 response mean the test passed?</li>
+   <li><b>Change one value.</b> Set the price to $5. Apply the rules. Predict the cost of 7 tickets, then send POST.</li>
+   <li><b>Test the limit.</b> Set capacity to 12. Compare 12 and 13. Which line in tickets.py rejects 13?</li>
+   <li><b>Explore a discount.</b> Make every fifth ticket free. Why do 9 and 10 cost the same? Restore the original rules and try again.</li>
   </ol>
  </section>
 </div>

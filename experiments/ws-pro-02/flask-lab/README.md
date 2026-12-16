@@ -1,3 +1,26 @@
+# WS-LANG-02D · Change the museum ticket rules
+
+Use **Change the rules** in the Flask-enabled development build. The build and staging steps below still apply. Changes last only for the current lab session.
+
+| Control | Original | Allowed values |
+| --- | --- | --- |
+| Price in dollars | 4 | Whole numbers 0–99 |
+| Capacity per order | 30 | Whole numbers 1–99 |
+| Calculation | Standard | Standard or every fifth ticket free |
+| Invalid count message | Automatic | Up to 100 characters of plain text. A blank uses the current capacity. |
+
+Select **Apply rules** to highlight changed values in tickets.py. This is available before Flask starts. The inspector clears the earlier result when rules change. Send a new GET or POST to test them. Editing a field pauses submissions until the rules are applied or restored. A failed runtime download keeps the applied rules for retry.
+
+**Restore original** sets the four defaults and the sample count of seven while keeping an active interpreter running. **Stop and reset** terminates the interpreter and resets the lesson. Closing the dialog discards the session. The standalone demo continues to use the original settings.
+
+### Why do nine and ten cost the same?
+
+Set price to 5 and capacity to 12. At standard price, seven tickets cost $35, twelve cost $60 and thirteen return 400. Set a helpful error message and try 13 again. Then choose every fifth ticket free. Nine and ten visitors each pay for eight tickets in total. The expression `count // 5` counts complete groups of five. Free tickets still count toward capacity.
+
+### Implementation boundary
+
+The viewer shows the current Python settings over the fixed source. The worker passes a snapshot of values as data, validates them, sets the four module variables and returns the actual settings with every Flask response. The panel compares them against the values shown to students. Neither message text nor the displayed Python is executed as student code. Keep this trusted example local pending the existing classroom and release checks.
+
 # WS-LANG-02B · Museum tickets
 
 A local comparison of the same ticket rule in Web Studio Pro MicroPython, a Pyodide worker using Flask's test client, and native CPython serving Flask over loopback HTTP. This folder is separate from the Vite workbench. It does not install a runtime into a student's Studio.
