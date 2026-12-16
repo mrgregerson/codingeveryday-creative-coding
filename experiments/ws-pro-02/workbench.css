@@ -209,3 +209,10 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
 #data-grid th,#data-grid td{padding:3px 12px;border:1px solid var(--border);max-width:360px;overflow-wrap:anywhere;white-space:pre-wrap}
 #data-grid th{background:var(--bg)}
 .panel-tabs{overflow-x:auto}
+
+.attendance-guide .learn-actions{margin:5px 0}
+.attendance-guide .learn-actions button{font-size:12px;color:var(--text);border-color:var(--focus)}
+.attendance-guide .attendance-check{border-left:2px solid var(--focus);padding-left:7px;font-size:12px}
+.attendance-guide details{border-top:1px solid var(--border);margin-top:8px;padding-top:6px}
+.attendance-guide summary{font-size:12px;cursor:pointer;white-space:normal;line-height:1.5;font-weight:600}
+#data-file:focus{outline:2px solid var(--focus);outline-offset:1px}

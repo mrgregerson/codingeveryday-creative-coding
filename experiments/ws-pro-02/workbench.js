@@ -285,17 +285,37 @@ function renderLearn(host){
  if(learnId!=='attendance'&&learnId!=='visitplan'&&learnId!=='museum'&&learnId!=='flaskpoll'&&(learnStep===steps.length-1||learnCompleted.size===steps.length)){const compare=document.createElement('div');compare.className='learn-comparison';const link=document.createElement('a');link.className='learn-comparison-link';link.href='./learn-completed.html?lesson='+encodeURIComponent(lesson.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View completed example ↗';compare.append(text('h4','Compare your work'),text('p','See one possible finished result, with its source and running preview. Opens in a new read-only tab; your project stays unchanged.'),link);guide.append(compare)}
 
  if(learnId==='attendance'){
-   const demo=document.createElement('section');demo.className='learn-guide';
-   const actions=document.createElement('div');actions.className='learn-actions';
-   for(const path of ['attendance.csv','museum.json','script.js','report.sql'])actions.append(button(path,()=>showFile(path)));
-   actions.append(button('Open Data',openDataPanel));
-   demo.append(text('small','CSV · JSON · SQLITE'),text('h3','Museum Attendance'),
-     text('p','Which exhibit drew more visitors? The page reads the CSV and the goal in museum.json. See how in script.js.'),actions,
-     text('p','1. In Data, select attendance.csv and choose Load as records.'),
-     text('p','2. Open report.sql above. Choose Use open .sql, then Run SQL. Space leads 96 to 64.'),
-     text('p','3. Change 28 to 68 in the CSV. Run the website for 200 visits. Load the CSV again and rerun SQL. Who leads now?'),
-     text('p','SQL works on a separate copy. Download .sqlite to keep changes. Reset DB clears the copy. Restore opens a snapshot.'));
-   host.prepend(demo);
+   const demo=document.createElement('section');demo.className='learn-guide attendance-guide';
+   function step(parent,title,copy,action){
+     const block=document.createElement('div');block.className='learn-instruction';
+     const p=document.createElement('p');
+     copy.split('*').forEach((part,i)=>p.append(i%2?text('strong',part):document.createTextNode(part)));
+     block.append(text('h5',title),p);
+     if(action){const row=document.createElement('div');row.className='learn-actions';row.append(action);block.append(row)}
+     parent.append(block);
+   }
+   function openTools(){
+     openDataPanel();
+     $('project-data').scrollTop=0;
+     const field=$('data-file').disabled?$('data-import'):$('data-file');
+     field.focus();field.scrollIntoView({block:'nearest'});
+   }
+   demo.append(text('h3','Museum Attendance'),text('p','Which exhibit drew more visitors?'));
+   step(demo,'1. Find the Data panel','Click *Open Data* below. Look at the bottom of the screen, under the editor. The *Data* tab may already be open.',button('Open Data',openTools));
+   step(demo,'2. Load the visits','In Data’s top row, choose *attendance.csv* from the dropdown next to *Import CSV / JSON*. Click *Load as records*. Look for *Loaded attendance.csv* above the table.');
+   step(demo,'3. Open the report','Click *report.sql* below. The editor in the middle now shows the query that adds up visits by exhibit.',button('report.sql',()=>showFile('report.sql')));
+   step(demo,'4. Run the report','Back in Data at the bottom, click *Use open .sql* beside the query box to copy the report into it. Then click *Run SQL* next to that button.');
+   const result=text('p','Check the table below the query. Space has 96 visits and Ocean has 64. Scroll down inside Data if needed.');result.className='attendance-check';demo.append(result);
+   const challenge=document.createElement('details');
+   challenge.append(text('summary','Try it · Change the winner'));
+   step(challenge,'5. Edit one count','Click *attendance.csv* below. On line 2 in the editor, change Friday’s Ocean count from *28* to *68*. Click *Run* above Website Preview on the right. Look for *200 of 200 visits*.',button('attendance.csv',()=>showFile('attendance.csv')));
+   step(challenge,'6. Refresh the report','SQL uses a separate copy. In Data, select *attendance.csv* and click *Load as records* again. Confirm replacing the sample database. Click *Run SQL* again. Who leads now?');
+   challenge.append(text('p','Check your result. Ocean now leads Space by 104 visits to 96.'));
+   const more=document.createElement('details'),files=document.createElement('div');files.className='learn-actions';
+   for(const path of ['museum.json','script.js'])files.append(button(path,()=>showFile(path)));
+   more.append(text('summary','Explore the files and save'),text('p','Open museum.json to find the goal. Open script.js to see how the page reads the goal and the CSV.'),files,
+     text('p','Save As keeps the files in this browser. In Data, use Download .sqlite to keep a database copy. Restore opens that copy. Reset DB clears the temporary database.'));
+   demo.append(challenge,more);host.prepend(demo);
  }else if(learnId==='visitplan'){
    const demo=document.createElement('section');demo.className='learn-guide';
    const actions=document.createElement('div');actions.className='learn-actions';
