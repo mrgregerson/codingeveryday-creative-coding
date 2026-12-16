@@ -27,6 +27,14 @@ let projectId=null,revision=null,name=BLANK_PROJECT_NAME,baseline='',savedText=n
 const draftQueue=createDraftQueue();let draftId=crypto.randomUUID(),draftTimer=null,draftTouched=false,draftSeq=0,draftRemovedSeq=-1,draftEnabled=true,historyRows=[],historySnapshot=null;
 let tabs=[],active=null,epoch=0,activity='explorer',sidebar=true,bottom=true,panel='problems',theme='dark',dirty=false,query='',view='split',font=14,wordWrap='on',showWelcomeOnStartup=true,welcomeActive=false,welcomeGeneration=0;
 try{const p=JSON.parse(localStorage.getItem('ced.wspro.layout.v1')||'{}');if(['dark','light'].includes(p.theme))theme=p.theme;if(['split','code','preview'].includes(p.view))view=p.view;if(typeof p.sidebar==='boolean')sidebar=p.sidebar;if(typeof p.bottom==='boolean')bottom=p.bottom;if(Number.isInteger(p.font)&&p.font>=11&&p.font<=24)font=p.font;if(typeof p.draftEnabled==='boolean')draftEnabled=p.draftEnabled;if(['on','off'].includes(p.wordWrap))wordWrap=p.wordWrap;if(typeof p.showWelcome==='boolean')showWelcomeOnStartup=p.showWelcome;}catch{}
+// Resolve project-relative TypeScript modules in the editor as well as the isolated build.
+const tsLanguage=monaco.languages.typescript;
+tsLanguage.typescriptDefaults.setCompilerOptions({
+ ...tsLanguage.typescriptDefaults.getCompilerOptions(),
+ moduleResolution:tsLanguage.ModuleResolutionKind.NodeJs, module:tsLanguage.ModuleKind.ESNext,
+ target:tsLanguage.ScriptTarget.ES2020,allowImportingTsExtensions:true,noEmit:true,allowJs:true
+});
+tsLanguage.typescriptDefaults.setEagerModelSync(true);
 const editor=monaco.editor.create($('editor'),{...sourceEditorOptions,model:null,fontSize:font,wordWrap,ariaLabel:'Source code editor',theme:theme==='dark'?'vs-dark':'vs'});
 const output=['Workbench initialized. Save projects locally or download a backup. Run starts a restricted preview.'];
 let runtimeLogs=[],previewState='idle',runtimeError=false,previewRoute=null,runSource={},consoleLevel='all',consoleQuery='',consoleHints=true,inspection=null,inspectEnabled=false,inspectReady=false;
@@ -76,7 +84,8 @@ function updateBuilder(reset=false){
  if(reset){chosenEntry='';buildShown=false}
  const files=allSource(),choices=entries(files),linked=linkedEntry(files);
  if(!choices.includes(chosenEntry))chosenEntry='';
- const enabled=learnId!=='flaskpoll'&&learnId!=='museum'&&!usesPhaser(files);
+ const referenceGame=files['README.txt']?.startsWith('Edit script.js to change the running game.')&&linked===null;
+ const enabled=!referenceGame&&learnId!=='flaskpoll'&&learnId!=='museum'&&!usesPhaser(files);
  const entry=chosenEntry||linked||choices.find(k=>/^main\.(ts|mjs|js)$/.test(k))||choices[0];
  const bar=$('build-tools'),select=$('build-entry');
  bar.hidden=!enabled||!(buildShown||linked!==null||learnId==='visitplan'||choices.some(k=>k.endsWith('.ts')||k.endsWith('.mjs')));
@@ -122,7 +131,7 @@ async function buildAndRun(){
    if(result.diagnostics?.length){buildIssues=result.diagnostics;throw Error(buildIssues[0].origin+' · '+buildIssues[0].message)}
    const {site,files}=makeSite(project,source,entry,result);
    preview.run(files,'index.html',Object.fromEntries(assets));
-   const label='Built '+entry+' · '+result.paths.length+' file(s) · '+(result.typed?'TypeScript checked':'JavaScript modules');
+   const label='Built '+entry+' · '+result.paths.length+(result.paths.length===1?' file · ':' files · ')+(result.typed?'TypeScript checked':'JavaScript modules');
    built={site,label};
    $('built-zip').disabled=false;
    status.textContent=label;
