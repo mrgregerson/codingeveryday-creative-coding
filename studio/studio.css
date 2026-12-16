@@ -158,4 +158,45 @@ body{background:var(--studio-bg);color:#163349}
 #share-options{box-sizing:border-box;width:min(510px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:1rem;border:1px solid #a8b7c8;border-radius:8px}#share-options section{border:1px solid #a8b7c8;border-radius:8px;padding:.8rem;margin:.65rem 0}#share-options h3{margin:0;font-size:1rem}#share-options p{font-size:.9rem;margin:.5rem 0}#share-options .share-note{font-size:.8rem}#share-options #share-online{background:#0b5b92;color:white}#share-options [hidden]{display:none!important}
 
 /* Project image files and media library */
-.web-assets-panel{border-top:1px solid #c4d6e6;padding:.5rem;display:grid;gap:.4rem;min-width:0}.web-assets-panel h3{font-size:.9rem;margin:0}.web-assets-panel button{white-space:normal;overflow-wrap:anywhere}.web-project-asset{display:flex;align-items:center;gap:.2rem;margin:.25rem 0}.web-asset-path{min-width:0;flex:1;text-align:left;font-size:.75rem}.web-asset-controls{display:flex;flex-wrap:wrap;gap:.5rem}.web-asset-controls input{flex:1 1 160px;min-width:0}.web-asset-controls select{max-width:100%}#web-asset-dialog,#web-asset-usage{box-sizing:border-box;width:min(920px,96vw);max-width:96vw;max-height:90dvh;overflow:auto}#web-asset-dialog[open]{display:flex;flex-direction:column}#web-asset-grid{min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:.55rem;padding:.3rem}#web-asset-grid button{display:flex;flex-direction:column;align-items:center;gap:.3rem;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:.8rem;background:white;color:#17354d;border:1px solid #b7cbdc;border-radius:6px;padding:.4rem}#web-asset-grid img{width:100%;height:84px;object-fit:contain;background:#eef3f8;border-radius:4px}#web-asset-grid button:disabled{opacity:.65}#web-asset-grid small{font-size:.7rem}#web-asset-usage-preview{max-width:180px;max-height:130px;object-fit:contain}#web-asset-usage pre{white-space:pre-wrap;overflow-wrap:anywhere}#web-asset-usage-title{overflow-wrap:anywhere;min-width:0}#web-asset-status:empty{display:none}
+/* Project images keep a real preview and a readable reference even in a narrow file rail. */
+.web-assets-panel{border-top:1px solid #c4d6e6;padding:8px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
+.web-assets-panel h3{font-size:.9rem;margin:0}
+.web-assets-panel button{white-space:normal;overflow-wrap:anywhere;padding:6px}
+#project-assets{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.web-project-asset{position:relative;min-width:0}
+.web-asset-path{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:6px;font-size:12px;color:#123f64;font-weight:600;line-height:1.35;text-align:center}
+.web-asset-path img{width:100%;height:72px;object-fit:contain;background:#f0f5fb;border-radius:4px}
+.web-project-asset .web-asset-path+button{position:absolute;right:2px;top:2px;min-height:26px;width:26px;border-radius:50%;padding:0;color:#26475e;background:white;font-size:18px}
+.web-project-asset .web-asset-path+button:hover{color:#8c1e22;border-color:#bb4146}
+#web-asset-dialog,#web-asset-usage{box-sizing:border-box;width:min(920px,96vw);max-width:96vw;max-height:90dvh;overflow:auto;border:1px solid #b6cadd;border-radius:14px;color:#183958;padding:clamp(12px,2vw,22px)}
+#web-asset-dialog::backdrop,#web-asset-usage::backdrop{background:#10284099}
+#web-asset-dialog[open]{display:flex;flex-direction:column}
+#web-asset-dialog p,#web-asset-usage p{font-size:14px;line-height:1.45;margin:9px 0}
+.web-asset-controls{display:flex;flex-wrap:wrap;gap:8px}
+.web-asset-controls input{flex:1 1 160px;min-width:0}
+.web-asset-controls input,.web-asset-controls select{max-width:100%;border:1px solid #abc2d6;border-radius:6px;padding:8px;font:inherit;font-size:14px;color:#17354d;background:white}
+#web-asset-dialog #web-asset-status{color:#126354;margin:0 0 6px;overflow-wrap:anywhere}
+#web-asset-status:empty{display:none}
+/* Do not let a short dialog shrink the implicit rows to the global button minimum. */
+#web-asset-grid{min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(132px,100%),1fr));grid-auto-rows:max-content;align-content:start;gap:14px;padding:5px;scrollbar-gutter:stable}
+#web-asset-grid button{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:96px auto;gap:9px;align-content:start;min-width:0;min-height:140px;white-space:normal;overflow-wrap:anywhere;font:600 13px/1.35 system-ui;background:white;color:#17354d;border:1px solid #bfd0e0;border-radius:10px;padding:9px}
+#web-asset-grid img{width:100%;height:96px;padding:5px;object-fit:contain;background:#f0f5fa;border-radius:6px}
+#web-asset-grid button:not(:disabled):hover,.web-asset-path:hover{border-color:#2178ae;background:#edf7ff}
+#web-asset-grid button:focus-visible,.web-asset-path:focus-visible{outline:3px solid #0b6a9e;outline-offset:1px}
+#web-asset-grid button.in-project{background:#ecfaf5;border-color:#288676;color:#095c50;opacity:1}
+#web-asset-grid small{position:absolute;top:6px;right:6px;background:#09675d;color:white;font:700 16px/25px system-ui;border-radius:50%;width:25px}
+#web-asset-usage{width:min(575px,96vw);overflow-wrap:anywhere}
+#web-asset-usage-preview{display:block;width:100%;height:120px;padding:8px;object-fit:contain;background:#eef4f9;border-radius:8px;margin-block:10px}
+#web-asset-usage pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef4f9;padding:10px;border-radius:6px}
+#web-asset-usage-title{overflow-wrap:anywhere;min-width:0}
+.asset-ref{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.asset-ref button{flex:none}
+#web-asset-location summary{cursor:pointer;font-weight:600}
+#web-asset-copy-status:not(:empty){position:sticky;bottom:0;background:#e4f7f2;padding:6px;color:#09544a}
+@media(max-width:520px){
+ #web-asset-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;scrollbar-gutter:auto}
+ #web-asset-grid button{grid-template-rows:76px auto;min-height:118px;padding:6px;font-size:12px}
+ #web-asset-grid img{height:76px}
+ #web-asset-dialog{max-height:96dvh}
+}
+@media(max-height:480px){#web-asset-grid{min-height:175px}}

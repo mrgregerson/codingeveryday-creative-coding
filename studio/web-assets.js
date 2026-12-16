@@ -25,10 +25,23 @@ function filter(entries,query,category){
  const words=String(query).toLowerCase().replace(/[_-]+/g,' ').trim().split(/\s+/).filter(Boolean);
  return entries.filter(e=>(!category||e.category===category)&&words.every(w=>(e.name+' '+e.category+' '+e.projectPath).toLowerCase().replace(/[_-]+/g,' ').includes(w)));
 }
+// Keep the project format and file paths intact. Never guess between matching basenames.
+function references(files){
+ const stems=new Map(), counts=new Map();
+ for(const path of Object.keys(files||{})){
+   const stem=path.split('/').pop().slice(0,-4);
+   stems.set(path,stem);
+   counts.set(stem,(counts.get(stem)||0)+1);
+ }
+ return Object.fromEntries([...stems].map(([path,stem])=>[path,counts.get(stem)===1?stem:path]));
+}
 // This exact function runs in the isolated preview or exported HTML, never the editor origin.
-function installPreviewAssets(doc,css,files){
+function installPreviewAssets(doc,css,files,refs){
  const lookup=Object.assign(Object.create(null),files||{});
  if(!Object.keys(lookup).length)return css;
+ for(const [path,name] of Object.entries(refs||{})){
+   if(Object.hasOwn(lookup,path))lookup[name]=lookup[path];
+ }
  function resolve(path){const key=String(path).replace(/^\.\//,'');return Object.hasOwn(lookup,key)?lookup[key]:String(path);}
  function assetURL(path){const key=String(path).replace(/^\.\//,'');if(!Object.hasOwn(lookup,key))throw Error('Project asset not found: '+key);return lookup[key];}
  Object.defineProperty(window,'assetURL',{value:assetURL,writable:false,configurable:false});
@@ -54,5 +67,5 @@ function zipFiles(entries){
  const end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,entries.length,true);v.setUint16(10,entries.length,true);v.setUint32(12,centralSize,true);v.setUint32(16,offset,true);
  return new Blob([...parts,...central,end],{type:'application/zip'});
 }
-root.STUDIO_WEB_ASSETS={normalize,valid,filter,installPreviewAssets,zipFiles,maxEncoded,maxFiles};
+root.STUDIO_WEB_ASSETS={normalize,valid,filter,references,installPreviewAssets,zipFiles,maxEncoded,maxFiles};
 })(globalThis);
