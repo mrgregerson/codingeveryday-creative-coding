@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Museum tickets · Flask lab</title>
+<style>
+body{font:17px/1.5 system-ui;background:#eef4f3;color:#173448;max-width:46rem;margin:5vh auto;padding:1rem}
+small{color:#176458;font-weight:bold;letter-spacing:.08em}h1{margin:.4rem 0}
+section{background:white;padding:1.4rem;border-radius:1rem;border:1px solid #c8dad8}
+button,input{font:inherit;border:1px solid #92aba9;padding:.55rem .85rem;border-radius:.5rem}
+button{cursor:pointer;background:#115c52;color:white}button:disabled{opacity:.55}
+#reset{color:#174253;background:white}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.88rem}
+output{font-size:1.25rem;font-weight:600}code{color:#135a53}
+</style>
+<small>WEB STUDIO PRO / LOCAL EXPERIMENT</small>
+<h1>Museum tickets</h1>
+<p>Each ticket costs $4. Predict the result before sending a request. Try 7, 0, a blank and a negative number.</p>
+<section>
+<button id="start">Load Flask and get the form</button> <button id="reset" disabled>Stop and reset</button>
+<p role="status" id="status">Python loads only when you start. About 13 MB on a cold visit.</p>
+<form hidden><label>Tickets <input name="count" size="6" maxlength="24"></label> <button>Send POST</button></form>
+<p><output></output></p>
+<details hidden><summary>View the response HTML</summary><pre></pre></details>
+</section>
+<p>Flask handles each request inside this browser. The local file server supplies the lab files. No ticket order is stored.</p>
+<script>
+const el=s=>document.querySelector(s);
+let worker,timer;
+function reset(message){
+ clearTimeout(timer);worker?.terminate();worker=null;
+ el('#start').disabled=false;el('#reset').disabled=true;
+ el('form').hidden=el('details').hidden=true;el('form').reset();
+ el('output').textContent=el('pre').textContent='';
+ el('#status').textContent=message;
+}
+function send(value){
+ const active=worker;
+ const method=value===null?'GET':'POST';
+ el('form button').disabled=true;
+ el('#status').textContent=method==='GET'?'Loading Python and Flask…':'Calculating…';
+ timer=setTimeout(()=>reset('Timed out. Start again.'),60000);
+ active.onmessage=({data})=>{
+  if(worker!==active)return;
+  clearTimeout(timer);
+  if(data.error){console.error(data.error);reset('Load failed. Check the local files and retry.');return}
+  const doc=new DOMParser().parseFromString(data.html,'text/html');
+  el('output').textContent=doc.querySelector('p:last-of-type').textContent;
+  el('pre').textContent=data.html;
+  el('form').hidden=el('details').hidden=el('form button').disabled=false;
+  el('#status').textContent=method+' /tickets → '+data.status+' · request '+data.calls;
+  console.info('Flask result',data.version,data.wasm);
+ };
+ active.onerror=()=>{if(worker===active)reset('Worker failed. Retry.')};
+ active.postMessage(value);
+}
+el('#start').onclick=()=>{
+ el('#start').disabled=true;el('#reset').disabled=false;
+ worker=new Worker('./worker.js');send(null);
+};
+el('#reset').onclick=()=>reset('Stopped. Start again for a fresh session.');
+el('form').onsubmit=e=>{e.preventDefault();send(el('input').value)};
+</script></html>
