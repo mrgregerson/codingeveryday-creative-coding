@@ -49,5 +49,7 @@ for(const asset of ["index.html","museum.css","practice.js","lesson.js"]) {
 }
 
 await mkdir('dist/museum-sqlite/build',{recursive:true});
-for(const asset of ['index.html','build.css','build.js','poll-host.js'])await copyFile('museum-sqlite/build/'+asset,'dist/museum-sqlite/build/'+asset);
+for(const asset of ['poll-host.js'])await copyFile('museum-sqlite/build/'+asset,'dist/museum-sqlite/build/'+asset);
 await copyFile('museum-sqlite/poll-worker.js','dist/museum-sqlite/poll-worker.js');
+
+await writeFile('dist/museum-sqlite/build/index.html','<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../../?learn=museum-picks"><title>Museum Picks</title><a href="../../?learn=museum-picks">Open Museum Picks in Web Studio</a>');
