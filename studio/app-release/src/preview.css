@@ -1,0 +1,19 @@
+.stage-frame{position:relative;width:min(100%,320px);height:450px;overflow:hidden;background:#fff}
+#stage{position:absolute;width:320px;height:450px;overflow:hidden;transform-origin:top left;font-family:system-ui,sans-serif;background-position:center;background-repeat:no-repeat;background-size:cover}
+#stage:focus-visible{outline-offset:-3px}
+.app-element{position:absolute;box-sizing:border-box;margin:0;overflow:hidden}
+.element-label,.element-image{display:grid;place-items:center;padding:4px;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}
+.element-label{border-radius:8px}
+.element-button{border:0;border-radius:7px;font-family:inherit;font-weight:650;cursor:pointer}
+.element-input,.element-textarea,.element-dropdown{border:1px solid #90a8c0;border-radius:5px;padding:5px;resize:none;font-family:inherit}
+.element-image{border:1px dashed #90a8c0}
+.element-image img{width:100%;height:100%;object-fit:contain}
+.element-checkbox,.element-radio,.element-slider{accent-color:#0b5b92}
+.designing .app-element{cursor:move;touch-action:none}
+.selected-element{outline:2px dashed #0b5b92;outline-offset:2px}
+.app-element[hidden]{display:none}
+.runtime-drawing,.runtime-turtle,.runtime-output{position:absolute;left:0;top:0;pointer-events:none}
+.runtime-turtle{width:16px;height:16px;line-height:16px;text-align:center;color:#16704a;transition-property:transform}
+.runtime-output{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+.runtime-chart{position:absolute;top:12px;left:10px}
+.runtime-link{position:absolute;bottom:8px;left:8px;background:#fff;padding:6px;color:#0b5b92}
