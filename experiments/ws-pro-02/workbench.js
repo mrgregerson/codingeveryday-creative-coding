@@ -50,33 +50,19 @@ function syncExpandPreview(){const b=$('preview-expand');b.textContent=expandedP
 $('preview-expand').onclick=()=>{if(expandedPreview){const old=expandedPreview;expandedPreview=null;({view,sidebar,bottom}=old)}else{expandedPreview={view,sidebar,bottom};view='preview';sidebar=false;bottom=false}syncExpandPreview();applyLayout()};
 const preview=createPreview($('preview-host'),(kind,message,location=null,page=null)=>{if(runtimeLogs.length<LOG_LIMIT)runtimeLogs.push({kind,message,location,page});if(kind==='error'){runtimeError=true;previewState='error';$('preview-status').textContent='Runtime error — see Console';panel='console';bottom=true;applyLayout()}else if(kind==='ready'){inspectReady=true;syncInspector()}if(kind==='ready'&&!runtimeError){previewState='ready';$('preview-status').textContent='Preview running · press Run to refresh'}else if(kind==='warn'&&(message.startsWith('No ready signal')||message.startsWith('Missing or unsupported local page')))$('preview-status').textContent=message;if(panel==='console'||panel==='inspector'&&kind==='ready')renderPanel()},({route,canBack,canForward})=>{previewRoute=route;applyDevice();$('preview-path').textContent=route?route.path+(route.fragment?'#'+route.fragment:''):'No page running';$('preview-path').title=$('preview-path').textContent;$('preview-back').disabled=!canBack;$('preview-forward').disabled=!canForward;$('preview-home').disabled=!route;inspectReady=false;syncInspector();if(route){runtimeError=false;previewState='starting';$('preview-status').textContent='Starting '+route.path+'…'}},(info,enabled)=>{inspection=info;inspectEnabled=enabled;syncInspector();if(panel==='inspector')renderPanel()});
 // Only the lesson's Run action starts SQLite. Never evaluate project JavaScript here.
-let cancelMuseum=null;
+import {pollSession} from './poll-host.js';
+const museumSession=pollSession(()=>$('preview-host').querySelector('iframe'),'./museum-sqlite/poll-worker.js');
 async function museumPreview(source,sql){
  const marker='/* SQLite rows */ null';
  if(!sql?.trim()) throw Error('Open report.sql and enter a SELECT query.');
  if(!source['report.js']?.includes(marker)) throw Error('Restore the SQLite rows marker in report.js to show live results.');
- const rows=await new Promise((resolve,reject)=>{
-   const worker=new Worker('./museum-sqlite/results/practice.js');
-   const finish=(error,value)=>{
-     clearTimeout(timer);
-     worker.terminate();
-     cancelMuseum=null;
-     if(error)reject(new Error(error));else resolve(value);
-   };
-   const timer=setTimeout(()=>finish('SQLite timed out. Simplify the query and run again.'),12000);
-   cancelMuseum=()=>finish('SQLite stopped.');
-   worker.onerror=()=>finish('Could not start SQLite. Reload the preview and retry.');
-   worker.onmessage=({data})=>finish(data.error?'SQLite: '+data.error:null,data.rows);
-   worker.postMessage({sql});
- });
- if(rows.length>50 || rows.some(row=>row.length!==2 || typeof row[0]!=='string' || !Number.isSafeInteger(row[1]) || row[1]<0))
-   throw Error('Return up to 50 exhibit names and nonnegative whole vote counts, in that order.');
+ const rows=await museumSession.run(sql);
  const json=JSON.stringify(rows).replaceAll('<','\\u003c');
  return {...source,'report.js':source['report.js'].replace(marker,()=>json)};
 }
 let runGeneration=0;
-async function runPreview(page=previewRoute?.path||'index.html'){const generation=++runGeneration;cancelMuseum?.();runtimeLogs=[];runtimeError=false;previewState='starting';if(view==='code')setView('split');$('preview-status').textContent='Starting preview…';try{const source=allSource();runSource=source;if(!Object.hasOwn(source,page))page='index.html';const media=Object.fromEntries(assets),runtime=usesPhaser(source)?await loadManagedPhaser():null;if(generation!==runGeneration)return;const output=learnId==='museum'?await museumPreview(source,source[tree.entries().find(n=>n.id===learnTargets['read-results'])?.path]):source;if(generation!==runGeneration)return;preview.run(output,page,media,runtime);note('Started '+page+' preview.')}catch(e){if(generation!==runGeneration)return;preview.stop();runtimeError=true;previewState='error';runtimeLogs.push({kind:'error',message:e.message});$('preview-status').textContent=e.message;panel='console';bottom=true;applyLayout()}renderPanel()}
-function stopPreview(){runGeneration++;cancelMuseum?.();preview.stop();previewState='stopped';$('preview-status').textContent='Preview stopped. Press Run to restart.';$('preview-host').append(text('p','Preview stopped.'));note('Stopped website preview.');if(panel==='console')renderPanel()}
+async function runPreview(page=previewRoute?.path||'index.html'){const generation=++runGeneration;museumSession.stop();runtimeLogs=[];runtimeError=false;previewState='starting';if(view==='code')setView('split');$('preview-status').textContent='Starting preview…';try{const source=allSource();runSource=source;if(!Object.hasOwn(source,page))page='index.html';const media=Object.fromEntries(assets),runtime=usesPhaser(source)?await loadManagedPhaser():null;if(generation!==runGeneration)return;const output=learnId==='museum'?await museumPreview(source,source[tree.entries().find(n=>n.id===learnTargets['read-results'])?.path]):source;if(generation!==runGeneration)return;preview.run(output,page,media,runtime);note('Started '+page+' preview.')}catch(e){if(generation!==runGeneration)return;preview.stop();runtimeError=true;previewState='error';runtimeLogs.push({kind:'error',message:e.message});$('preview-status').textContent=e.message;panel='console';bottom=true;applyLayout()}renderPanel()}
+function stopPreview(){runGeneration++;museumSession.stop();preview.stop();previewState='stopped';$('preview-status').textContent='Preview stopped. Press Run to restart.';$('preview-host').append(text('p','Preview stopped.'));note('Stopped website preview.');if(panel==='console')renderPanel()}
 
 function persistLayout(){try{localStorage.setItem('ced.wspro.layout.v1',JSON.stringify({theme,view:expandedPreview?.view??view,sidebar:expandedPreview?.sidebar??sidebar,bottom:expandedPreview?.bottom??bottom,font,draftEnabled,deviceMode,customWidth,previewZoom,wordWrap,showWelcome:showWelcomeOnStartup}))}catch{}}
 function button(label,handler,cls=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.addEventListener('click',handler);return b}
@@ -103,7 +89,7 @@ function renderSidebar(){const host=$('sidebar-content');$('sidebar-title').text
 
 async function openLearnSample(id,solution=false){
  if(busy)return;busy=true;
- try{const project=buildLearnProject(id,solution);await verifyProjectImages(project);if(!canDiscard())return;clearProjectMessage();const lesson=LEARN_SAMPLES.find(s=>s.id===id);const learning=startLearning(id,solution,solution?lesson.solutionSteps:lesson.steps,project.entries);loadProject({...project,version:4,learning},null,null);baseline='';updateDirty();activity='learn';if(expandedPreview){expandedPreview=null;syncExpandPreview()}sidebar=true;view='split';renderSidebar();applyLayout();scrollToActiveLearn();$('project-message').textContent='Sample opened as an editable unsaved copy. Run when ready; Save As to keep your work.';note('Opened Learn sample: '+name);if(id==='museum'){showFile('report.sql');$('project-message').textContent='Museum Picks · Edit report.sql and press Run. Save As keeps a copy in Pro.';await runPreview()}}
+ try{const project=buildLearnProject(id,solution);await verifyProjectImages(project);if(!canDiscard())return;clearProjectMessage();const lesson=LEARN_SAMPLES.find(s=>s.id===id);const learning=startLearning(id,solution,solution?lesson.solutionSteps:lesson.steps,project.entries);loadProject({...project,version:4,learning},null,null);baseline='';updateDirty();activity='learn';if(expandedPreview){expandedPreview=null;syncExpandPreview()}sidebar=true;view='split';renderSidebar();applyLayout();scrollToActiveLearn();$('project-message').textContent='Sample opened as an editable unsaved copy. Run when ready; Save As to keep your work.';note('Opened Learn sample: '+name);if(id==='museum'){showFile('report.sql');$('project-message').textContent='Museum Picks · Try voting in Preview. Save As keeps your code. Votes last until you switch projects.';await runPreview()}}
  catch(e){projectError(e)}finally{busy=false}
 }
 function scrollToActiveLearn(){requestAnimationFrame(()=>{if(activity!=='learn'||!sidebar)return;const host=$('sidebar-content'),guide=host.querySelector('.learn-guide');if(guide){$('sidebar').scrollTop=0;host.scrollTop=0}})}
@@ -170,7 +156,19 @@ function renderLearn(host){
  actions.append(open,button('Run website',()=>runPreview()));guide.append(actions);section('Reflect',instruction.reflect,'reflect');if(instruction.extend)section('Extend your learning',instruction.extend,'extend');const navigation=document.createElement('div');navigation.className='learn-actions learn-navigation';navigation.append(prev,next,mark);guide.append(navigation,text('small','Step checks are self-reported, not grades. Save to preserve your place and checked activities. JSON project backups and recovery include learning progress; website ZIP files contain source only.'));
  if(learnId!=='museum'&&(learnStep===steps.length-1||learnCompleted.size===steps.length)){const compare=document.createElement('div');compare.className='learn-comparison';const link=document.createElement('a');link.className='learn-comparison-link';link.href='./learn-completed.html?lesson='+encodeURIComponent(lesson.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View completed example ↗';compare.append(text('h4','Compare your work'),text('p','See one possible finished result, with its source and running preview. Opens in a new read-only tab; your project stays unchanged.'),link);guide.append(compare)}
 
- host.prepend(guide);
+ if(learnId==='museum' && allSource()['index.html']?.includes('id="ballot"')){
+   const demo=document.createElement('section');
+   demo.className='learn-guide';
+   demo.append(text('small','QUICK DEMO · 1 MIN'),text('h3','Museum Picks'),
+     text('p','1. Choose Robotics in Preview and press Vote. Watch it move above Space on a tie.'),
+     text('p','2. In report.sql, change DESC to ASC. Press Run to reverse the order.'),
+     text('p','The form in index.html sends an exhibit ID. SQLite adds one vote. report.js puts the sorted rows in the results list.'));
+   const tools=document.createElement('div');tools.className='learn-actions';
+   tools.append(button('Show SQL',()=>showFile('report.sql')),button('Show form',()=>showFile('index.html')),button('Show code',()=>showFile('report.js')),button('Reset votes',()=>{museumSession.clear();runPreview()}));
+   const more=text('p','For the full build, open Web Studio → Learn → SQLite.');
+   demo.append(tools,text('small','Sample votes last for this project session. Website ZIP shows the starting tally.'),more);
+   host.prepend(demo);
+ }else host.prepend(guide);
  }
  for(const item of LEARN_SAMPLES){const card=document.createElement('section');card.className='learn-card';if(item.id===learnId){card.classList.add('learn-current');card.append(text('span',learnSolution?'ACTIVE — REPAIRED VERSION':'ACTIVE PROJECT'))}card.append(text('h3',item.title),text('small',item.level),text('p',item.description),text('p',item.focus.join(' · ')),button('Open '+item.title.slice(5),()=>openLearnSample(item.id),'learn-open'));if(item.hasSolution)card.append(button('Open repaired Debugging Workshop',()=>openLearnSample(item.id,true),'learn-open'));host.append(card)}
  host.append(button('Keyboard help',()=>commands.help()));
@@ -237,7 +235,7 @@ function loadProject(raw,id,rev){
  const data=validateProject(raw),nextTree=ProjectTree.restore(data.entries),newModels=new Map(),nextEpoch=epoch+1;
  // Prepare every model before touching the active workspace.
  try{for(const n of data.entries.filter(x=>x.kind==='file'&&!x.asset)){const m=monaco.editor.createModel(n.text,languageFor(n.path),monaco.Uri.from({scheme:'file',path:'/workbench-'+nextEpoch+'/'+n.path}));newModels.set(n.path,m)}}catch(e){for(const m of newModels.values())m.dispose();throw e}
- const l=data.learning;learnId=l?.lesson??null;learnSolution=l?.solution??false;const keys=l?learningSteps(l.lesson,l.solution):[];learnStep=l?keys.indexOf(l.step):0;learnCompleted=new Set(l?l.checked.map(k=>keys.indexOf(k)):[]);learnTargets=l?{...l.targets}:{};rotateDraft();stopPreview();runtimeLogs=[];runSource={};editor.setModel(null);for(const m of models.values())m.dispose();models.clear();assets.clear();for(const n of data.entries)if(n.asset)assets.set(n.path,n.asset);views.clear();epoch=nextEpoch;tree=nextTree;name=data.name;projectId=id;revision=rev;savedText=new Map(data.entries.filter(n=>n.kind==='file').map(n=>[n.path,n.text]));baseline=contentSignature(data);
+ const l=data.learning;learnId=l?.lesson??null;learnSolution=l?.solution??false;const keys=l?learningSteps(l.lesson,l.solution):[];learnStep=l?keys.indexOf(l.step):0;learnCompleted=new Set(l?l.checked.map(k=>keys.indexOf(k)):[]);learnTargets=l?{...l.targets}:{};rotateDraft();museumSession.clear();stopPreview();runtimeLogs=[];runSource={};editor.setModel(null);for(const m of models.values())m.dispose();models.clear();assets.clear();for(const n of data.entries)if(n.asset)assets.set(n.path,n.asset);views.clear();epoch=nextEpoch;tree=nextTree;name=data.name;projectId=id;revision=rev;savedText=new Map(data.entries.filter(n=>n.kind==='file').map(n=>[n.path,n.text]));baseline=contentSignature(data);
  for(const [path,m] of newModels){models.set(path,m);m.onDidChangeContent(()=>{updateDirty();renderTabs();if(activity==='search')renderSearchResults()})}
  tabs=[...data.workspace.tabs];active=null;expanded=new Set(data.workspace.expanded);selected=data.workspace.selected;
  if(data.workspace.active){showFile(data.workspace.active);if(data.workspace.cursor)editor.setPosition(editor.getModel().validatePosition(data.workspace.cursor));selected=data.workspace.selected}else setNoActive();
