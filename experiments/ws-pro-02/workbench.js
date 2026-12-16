@@ -1,3 +1,4 @@
+import {entries,linkedEntry,makeSite,compilerJob} from './module-build.js';
 import {studioCopy} from './studio-copy.js';
 import './workbench.css';
 import {mediaMime,encodeImage,validateImages,verifyDecodedImage,verifyProjectImages,relativeImagePath,MEDIA_FILE_LIMIT} from './media-codec.js';
@@ -49,7 +50,7 @@ const deviceObserver=new ResizeObserver(updateDimensions);deviceObserver.observe
 let expandedPreview=null;
 function syncExpandPreview(){const b=$('preview-expand');b.textContent=expandedPreview?'Restore workspace':'Expand preview';b.setAttribute('aria-pressed',String(!!expandedPreview))}
 $('preview-expand').onclick=()=>{if(expandedPreview){const old=expandedPreview;expandedPreview=null;({view,sidebar,bottom}=old)}else{expandedPreview={view,sidebar,bottom};view='preview';sidebar=false;bottom=false}syncExpandPreview();applyLayout()};
-const preview=createPreview($('preview-host'),(kind,message,location=null,page=null)=>{if(runtimeLogs.length<LOG_LIMIT)runtimeLogs.push({kind,message,location,page});if(kind==='error'){runtimeError=true;previewState='error';$('preview-status').textContent='Runtime error — see Console';panel='console';bottom=true;applyLayout()}else if(kind==='ready'){inspectReady=true;syncInspector()}if(kind==='ready'&&!runtimeError){previewState='ready';$('preview-status').textContent='Preview running · press Run to refresh'}else if(kind==='warn'&&(message.startsWith('No ready signal')||message.startsWith('Missing or unsupported local page')))$('preview-status').textContent=message;if(panel==='console'||panel==='inspector'&&kind==='ready')renderPanel()},({route,canBack,canForward})=>{previewRoute=route;applyDevice();$('preview-path').textContent=route?route.path+(route.fragment?'#'+route.fragment:''):'No page running';$('preview-path').title=$('preview-path').textContent;$('preview-back').disabled=!canBack;$('preview-forward').disabled=!canForward;$('preview-home').disabled=!route;inspectReady=false;syncInspector();if(route){runtimeError=false;previewState='starting';$('preview-status').textContent='Starting '+route.path+'…'}},(info,enabled)=>{inspection=info;inspectEnabled=enabled;syncInspector();if(panel==='inspector')renderPanel()});
+const preview=createPreview($('preview-host'),(kind,message,location=null,page=null)=>{if(runtimeLogs.length<LOG_LIMIT)runtimeLogs.push({kind,message,location,page});if(kind==='error'){runtimeError=true;previewState='error';$('preview-status').textContent='Runtime error — see Console';panel='console';bottom=true;applyLayout()}else if(kind==='ready'){inspectReady=true;syncInspector()}if(kind==='ready'&&!runtimeError){previewState='ready';$('preview-status').textContent=built?.label||'Preview running · press Run to refresh'}else if(kind==='warn'&&(message.startsWith('No ready signal')||message.startsWith('Missing or unsupported local page')))$('preview-status').textContent=message;if(panel==='console'||panel==='inspector'&&kind==='ready')renderPanel()},({route,canBack,canForward})=>{previewRoute=route;applyDevice();$('preview-path').textContent=route?route.path+(route.fragment?'#'+route.fragment:''):'No page running';$('preview-path').title=$('preview-path').textContent;$('preview-back').disabled=!canBack;$('preview-forward').disabled=!canForward;$('preview-home').disabled=!route;inspectReady=false;syncInspector();if(route){runtimeError=false;previewState='starting';$('preview-status').textContent='Starting '+route.path+'…'}},(info,enabled)=>{inspection=info;inspectEnabled=enabled;syncInspector();if(panel==='inspector')renderPanel()});
 // Only the lesson's Run action starts SQLite. Never evaluate project JavaScript here.
 import {pollSession} from './poll-host.js';
 const museumSession=pollSession(()=>$('preview-host').querySelector('iframe'),'./museum-sqlite/poll-worker.js');
@@ -65,6 +66,92 @@ async function museumPreview(source,sql){
  return {...source,[target]:source[target].replace(marker,()=>json)};
 }
 let runGeneration=0;
+let buildJob=null,built=null,buildIssues=[],chosenEntry='',buildShown=false,lastBuildSource=null;
+function clearBuild(){
+ if(buildJob){++runGeneration;buildJob.cancel();buildJob=null}
+ built=null;buildIssues=[];lastBuildSource=null;
+ $('built-zip').disabled=true;
+}
+function updateBuilder(reset=false){
+ if(reset){chosenEntry='';buildShown=false}
+ const files=allSource(),choices=entries(files),linked=linkedEntry(files);
+ if(!choices.includes(chosenEntry))chosenEntry='';
+ const enabled=learnId!=='flaskpoll'&&learnId!=='museum'&&!usesPhaser(files);
+ const entry=chosenEntry||linked||choices.find(k=>/^main\.(ts|mjs|js)$/.test(k))||choices[0];
+ const bar=$('build-tools'),select=$('build-entry');
+ bar.hidden=!enabled||!(buildShown||linked!==null||learnId==='visitplan'||choices.some(k=>k.endsWith('.ts')||k.endsWith('.mjs')));
+ if(!bar.hidden){
+   if([...select.options].map(o=>o.value).join('\n')!==choices.join('\n'))select.replaceChildren(...choices.map(k=>new Option(k,k)));
+   select.value=entry||'';
+   $('build-now').disabled=!choices.length;
+ }
+ if(lastBuildSource&&lastBuildSource!==JSON.stringify(files)){
+    clearBuild();
+    $('preview-status').textContent='Source changed. Build and Run to refresh.';
+    renderPanel();
+ }
+ return {entry,linked,enabled};
+}
+$('build-entry').onchange=e=>{
+ chosenEntry=e.target.value;
+ clearBuild();renderPanel();
+ $('preview-status').textContent='Entry changed. Choose Build and Run.';
+};
+async function buildAndRun(){
+ hideWelcome();buildShown=true;
+ const {entry,enabled,linked}=updateBuilder();
+ if(view==='code')setView('split');
+ if(!enabled||!entry){
+   $('preview-status').textContent=enabled?'Add a .ts, .js or .mjs file first.':'Use Run for this managed example.';
+   return;
+ }
+ stopPreview();
+ const generation=++runGeneration;
+ const source=allSource(),project=captureProject();
+ lastBuildSource=JSON.stringify(source);
+ runtimeLogs=[];runtimeError=false;previewState='starting';runSource=source;
+ const status=$('preview-status');
+ status.textContent='Building '+entry+' · loading local TypeScript compiler… Stop cancels.';
+ $('preview-host').replaceChildren(text('p','Building '+entry+'…'));
+ try{
+   if(linked===''&&!chosenEntry)throw Error('Check the script src in index.html. Use one local module entry.');
+   buildJob=compilerJob(source,entry);
+   const result=await buildJob.promise;
+   if(generation!==runGeneration)return;
+   buildJob=null;
+   if(result.diagnostics?.length){buildIssues=result.diagnostics;throw Error(buildIssues[0].origin+' · '+buildIssues[0].message)}
+   const {site,files}=makeSite(project,source,entry,result);
+   preview.run(files,'index.html',Object.fromEntries(assets));
+   const label='Built '+entry+' · '+result.paths.length+' file(s) · '+(result.typed?'TypeScript checked':'JavaScript modules');
+   built={site,label};
+   $('built-zip').disabled=false;
+   status.textContent=label;
+   note(label);renderPanel();
+ }catch(error){
+   if(generation!==runGeneration)return;
+   buildJob=null;built=null;previewState='error';
+   if(!buildIssues.length)buildIssues=[{origin:'Build',path:'index.html',line:1,column:1,level:'error',message:error.message}];
+   status.textContent=error.message;
+   const first=buildIssues[0];
+   $('preview-host').replaceChildren(button('Open '+first.path+' · line '+first.line,()=>showFile(first.path,first.line,first.column),'build-jump'));
+   diagnosticLevel=$('diagnostics-level').value='all';
+   diagnosticQuery=$('diagnostics-query').value='';
+   panel='problems';bottom=true;
+   if(view==='preview')view='split';
+   applyLayout();renderPanel();note('Build stopped. '+error.message);
+ }
+}
+function downloadBuilt(){
+ if(!built||lastBuildSource!==JSON.stringify(allSource())){projectError(Error('Build and Run successfully before downloading a built website.'));return}
+ try{
+   const bytes=exportZip(built.site),a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));
+   a.download=safeFilename()+'-built.zip';a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+   $('project-message').textContent='Built site downloaded. Use Download project backup for editable modules.';
+ }catch(e){projectError(e)}
+}
+
 let flaskPreview;
 function closeFlask(){
  flaskPreview?.stop();
@@ -85,12 +172,14 @@ function runFlask(source){
    flaskPreview.run(d,false);
  }catch(e){closeFlask();throw e}
 }
-async function runPreview(page=previewRoute?.path||'index.html'){const generation=++runGeneration;museumSession.stop();runtimeLogs=[];runtimeError=false;previewState='starting';if(view==='code')setView('split');$('preview-status').textContent='Starting preview…';try{const source=allSource();runSource=source;
+async function runPreview(page=previewRoute?.path||'index.html'){
+ if(page==='index.html'&&learnId!=='museum'&&learnId!=='flaskpoll'&&linkedEntry(allSource())!==null)return buildAndRun();
+ clearBuild();const generation=++runGeneration;museumSession.stop();runtimeLogs=[];runtimeError=false;previewState='starting';if(view==='code')setView('split');$('preview-status').textContent='Starting preview…';try{const source=allSource();runSource=source;
  if(learnId==='flaskpoll'){runFlask(source);renderPanel();return}
  closeFlask();if(!Object.hasOwn(source,page))page='index.html';const media=Object.fromEntries(assets),runtime=usesPhaser(source)?await loadManagedPhaser():null;if(generation!==runGeneration)return;const output=learnId==='museum'?await museumPreview(source,source[tree.entries().find(n=>n.id===learnTargets['read-results'])?.path]):source;
  if(generation!==runGeneration)return;
  preview.run(output,page,media,runtime);note('Started '+page+' preview.')}catch(e){if(generation!==runGeneration)return;preview.stop();runtimeError=true;previewState='error';runtimeLogs.push({kind:'error',message:e.message});$('preview-status').textContent=e.message;panel='console';bottom=true;applyLayout()}renderPanel()}
-function stopPreview(){runGeneration++;museumSession.stop();closeFlask();preview.stop();previewState='stopped';$('preview-status').textContent='Preview stopped. Press Run to restart.';$('preview-host').append(text('p','Preview stopped.'));note('Stopped website preview.');if(panel==='console')renderPanel()}
+function stopPreview(){clearBuild();runGeneration++;museumSession.stop();closeFlask();preview.stop();previewState='stopped';$('preview-status').textContent='Preview stopped. Press Run to restart.';$('preview-host').append(text('p','Preview stopped.'));note('Stopped website preview.');if(panel==='console')renderPanel()}
 
 function persistLayout(){try{localStorage.setItem('ced.wspro.layout.v1',JSON.stringify({theme,view:expandedPreview?.view??view,sidebar:expandedPreview?.sidebar??sidebar,bottom:expandedPreview?.bottom??bottom,font,draftEnabled,deviceMode,customWidth,previewZoom,wordWrap,showWelcome:showWelcomeOnStartup}))}catch{}}
 function button(label,handler,cls=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.addEventListener('click',handler);return b}
@@ -102,7 +191,7 @@ function captureProject(){const learning=captureLearning();return {format:FORMAT
 let projectChecks={issues:[],truncated:false,htmlFiles:0},diagnosticTimer=null,diagnosticLevel='all',diagnosticQuery='';
 function checkProject(){clearTimeout(diagnosticTimer);diagnosticTimer=null;projectChecks=diagnoseProject(allSource(),Object.fromEntries(assets));renderPanel()}
 function scheduleProjectCheck(){clearTimeout(diagnosticTimer);$('diagnostics-summary').textContent='Checking project…';diagnosticTimer=setTimeout(checkProject,350)}
-function updateDirty(){dirty=contentSignature(captureProject())!==baseline;$('project-status').textContent=dirty?'Unsaved edits · '+name:projectId?'Saved locally · '+name:'Not saved · '+name;document.querySelector('.project-title').textContent=name;document.title=name+' — Web Studio Professional';$('breadcrumb').textContent=name+(active?' / '+active:'');scheduleDraft();scheduleProjectCheck()}
+function updateDirty(){updateBuilder();dirty=contentSignature(captureProject())!==baseline;$('project-status').textContent=dirty?'Unsaved edits · '+name:projectId?'Saved locally · '+name:'Not saved · '+name;document.querySelector('.project-title').textContent=name;document.title=name+' — Web Studio Professional';$('breadcrumb').textContent=name+(active?' / '+active:'');scheduleDraft();scheduleProjectCheck()}
 function updateCursor(){const p=editor.getPosition();$('cursor-status').textContent=p?'Ln '+p.lineNumber+', Col '+p.column:'Ln —, Col —';$('language-status').textContent=active?languageFor(active).toUpperCase():'No file'}
 function createModel(name,code){const uri=monaco.Uri.from({scheme:'file',path:'/workbench-'+epoch+'/'+name});const m=monaco.editor.createModel(code,languageFor(name),uri);models.set(name,m);m.onDidChangeContent(()=>{
  if(learnId==='flaskpoll'&&flaskPreview){stopPreview();$('preview-status').textContent='Poll changed. Press Run for a fresh vote.'}
@@ -115,11 +204,16 @@ function renderTabs(){const bar=$('tabs');bar.replaceChildren(...tabs.map(name=>
 function fileRow(name){const b=button('',e=>{const siblings=[...document.querySelectorAll('#sidebar-content [data-file]')].filter(x=>x.dataset.file===name),index=siblings.indexOf(e.currentTarget);showFile(name);if(e.detail===0&&!assets.has(name))focusReplacement('#sidebar-content [data-file]','file',name,Math.max(0,index))},'file-row');b.dataset.file=name;b.setAttribute('aria-current',String(active===name));const icon=text('span',assets.has(name)?(assets.get(name).mime.startsWith('audio/')?'♫':assets.get(name).mime.startsWith('video/')?'▶':'▧'):name.endsWith('.html')?'‹›':name.endsWith('.css')?'#':name.endsWith('.js')?'JS':'·');icon.className='file-icon '+languageFor(name).replace('javascript','js');icon.setAttribute('aria-hidden','true');b.append(icon,text('span',name));if(assets.has(name)&&assets.get(name).mime.startsWith('image/')){const a=assets.get(name),thumb=document.createElement('img');thumb.className='asset-thumb';thumb.alt='';thumb.src='data:'+a.mime+';base64,'+a.base64;b.prepend(thumb)}b.title=name;return b}
 function treeRows(folder='',depth=0){const rows=[];for(const node of tree.children(folder)){const name=node.path,base=name.split('/').at(-1);let b;if(node.kind==='folder'){b=button((expanded.has(name)?'▾ ':'▸ ')+base,e=>{selected=name;if(expanded.has(name))expanded.delete(name);else expanded.add(name);renderSidebar();if(e.detail===0)focusReplacement('#sidebar-content [data-folder]','folder',name)},'file-row folder-row');b.dataset.folder=name;b.setAttribute('aria-expanded',String(expanded.has(name)))}else{b=fileRow(name);b.lastChild.textContent=base}b.style.paddingInlineStart=(10+depth*15)+'px';b.dataset.selected=String(selected===name);rows.push(b);if(node.kind==='folder'&&expanded.has(name))rows.push(...treeRows(name,depth+1))}return rows}
 function renderSearchResults(){const results=$('search-results');if(!results)return;results.replaceChildren();if(!query.trim()){results.append(text('p','Enter a search term.'));return}let n=0;for(const [name,m] of models){for(let i=1;i<=m.getLineCount();i++){const line=m.getLineContent(i),col=line.toLowerCase().indexOf(query.toLowerCase());if(col<0)continue;if(n++>=100)break;results.append(button(name+':'+i+' · '+line.trim().slice(0,90),()=>showFile(name,i,col+1),'search-result'))}if(n>=100)break}if(!n)results.append(text('p','No matches.'))}
-function renderSidebar(){const host=$('sidebar-content');$('sidebar-title').textContent=activity.toUpperCase();host.replaceChildren();if(activity==='explorer'){const tools=document.createElement('div');tools.className='file-tools';for(const [label,cmd] of [['New file','newfile'],['New folder','newfolder'],['Import image','importImage'],['Import audio','importAudio'],['Import video','importVideo'],['Rename / move','rename'],['Delete','delete']]){const b=button(label,()=>commands[cmd]());if(['rename','delete'].includes(cmd)&&!tree.get(selected))b.disabled=true;tools.append(b)}host.append(text('h3','OPEN EDITORS'),...tabs.map(fileRow),text('h3',projectLabel().toUpperCase()),tools,button('Project root',e=>{selected='';renderSidebar();if(e.detail===0)document.querySelector('#sidebar-content .root-row')?.focus()},'file-row root-row'),...treeRows());host.append(text('p',selected?'Selected: '+selected:'Selected: project root'));}else if(activity==='search'){const input=document.createElement('input');input.id='project-search';input.setAttribute('aria-label','Search project');input.placeholder='Search all source files';input.value=query;input.oninput=()=>{query=input.value;renderSearchResults()};const results=document.createElement('div');results.id='search-results';host.append(input,results);renderSearchResults()}else if(activity==='run'){host.append(text('p','Run the current preview or choose Preview file for the active HTML file. Local page links, relative CSS and classic scripts use a snapshot of the project. Use trusted code only; full isolation remains pending.'),button('Run website',()=>runPreview()),button('Stop preview',stopPreview),button('Show preview panel',()=>setView('split')))}else if(activity==='learn'){renderLearn(host)}else{const label=text('label','Editor font size ');label.className='setting';const input=document.createElement('input');input.type='number';input.min='11';input.max='24';input.value=font;input.setAttribute('aria-label','Editor font size');input.onchange=()=>{const n=Math.max(11,Math.min(24,Math.round(Number(input.value)||14)));font=n;input.value=n;editor.updateOptions({fontSize:n});persistLayout()};label.append(input);const recoveryLabel=text('label',' Automatic recovery drafts');recoveryLabel.className='setting';const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=draftEnabled;checkbox.setAttribute('aria-label','Automatic recovery drafts');checkbox.onchange=()=>{draftEnabled=checkbox.checked;persistLayout();scheduleDraft()};recoveryLabel.prepend(checkbox);const startup=text('label',' Show welcome page on startup');startup.className='setting';const welcomeCheck=document.createElement('input');welcomeCheck.type='checkbox';welcomeCheck.checked=showWelcomeOnStartup;welcomeCheck.setAttribute('aria-label','Show welcome page on startup');welcomeCheck.onchange=()=>setWelcomePreference(welcomeCheck.checked);startup.prepend(welcomeCheck);host.append(button('Toggle light / dark',()=>commands.theme()),label,recoveryLabel,startup,button('Open Welcome',showWelcome))}}
+function renderSidebar(){const host=$('sidebar-content');$('sidebar-title').textContent=activity.toUpperCase();host.replaceChildren();if(activity==='explorer'){const tools=document.createElement('div');tools.className='file-tools';for(const [label,cmd] of [['New file','newfile'],['New folder','newfolder'],['Import image','importImage'],['Import audio','importAudio'],['Import video','importVideo'],['Rename / move','rename'],['Delete','delete']]){const b=button(label,()=>commands[cmd]());if(['rename','delete'].includes(cmd)&&!tree.get(selected))b.disabled=true;tools.append(b)}host.append(text('h3','OPEN EDITORS'),...tabs.map(fileRow),text('h3',projectLabel().toUpperCase()),tools,button('Project root',e=>{selected='';renderSidebar();if(e.detail===0)document.querySelector('#sidebar-content .root-row')?.focus()},'file-row root-row'),...treeRows());host.append(text('p',selected?'Selected: '+selected:'Selected: project root'));}else if(activity==='search'){const input=document.createElement('input');input.id='project-search';input.setAttribute('aria-label','Search project');input.placeholder='Search all source files';input.value=query;input.oninput=()=>{query=input.value;renderSearchResults()};const results=document.createElement('div');results.id='search-results';host.append(input,results);renderSearchResults()}else if(activity==='run'){buildShown=true;updateBuilder();host.append(text('h3','TypeScript & modules'),text('p','Choose one entry file above Preview. Use relative imports like ./visit. Build and Run checks TypeScript and combines local files. No npm or remote imports.'),button('Build and Run',buildAndRun),button('Download built website ZIP',downloadBuilt),text('p','Use File → Download project backup for editable sources.'),text('p','Run the current preview or choose Preview file for the active HTML file. Local page links, relative CSS and classic scripts use a snapshot of the project. Use trusted code only; full isolation remains pending.'),button('Run website',()=>runPreview()),button('Stop preview',stopPreview),button('Show preview panel',()=>setView('split')))}else if(activity==='learn'){renderLearn(host)}else{const label=text('label','Editor font size ');label.className='setting';const input=document.createElement('input');input.type='number';input.min='11';input.max='24';input.value=font;input.setAttribute('aria-label','Editor font size');input.onchange=()=>{const n=Math.max(11,Math.min(24,Math.round(Number(input.value)||14)));font=n;input.value=n;editor.updateOptions({fontSize:n});persistLayout()};label.append(input);const recoveryLabel=text('label',' Automatic recovery drafts');recoveryLabel.className='setting';const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=draftEnabled;checkbox.setAttribute('aria-label','Automatic recovery drafts');checkbox.onchange=()=>{draftEnabled=checkbox.checked;persistLayout();scheduleDraft()};recoveryLabel.prepend(checkbox);const startup=text('label',' Show welcome page on startup');startup.className='setting';const welcomeCheck=document.createElement('input');welcomeCheck.type='checkbox';welcomeCheck.checked=showWelcomeOnStartup;welcomeCheck.setAttribute('aria-label','Show welcome page on startup');welcomeCheck.onchange=()=>setWelcomePreference(welcomeCheck.checked);startup.prepend(welcomeCheck);host.append(button('Toggle light / dark',()=>commands.theme()),label,recoveryLabel,startup,button('Open Welcome',showWelcome))}}
 
 async function openLearnSample(id,solution=false){
  if(busy)return;busy=true;
  try{const project=buildLearnProject(id,solution);await verifyProjectImages(project);if(!canDiscard())return;clearProjectMessage();const lesson=LEARN_SAMPLES.find(s=>s.id===id);const learning=startLearning(id,solution,solution?lesson.solutionSteps:lesson.steps,project.entries);loadProject({...project,version:4,learning},null,null);baseline='';updateDirty();activity='learn';if(expandedPreview){expandedPreview=null;syncExpandPreview()}sidebar=true;view='split';renderSidebar();applyLayout();scrollToActiveLearn();$('project-message').textContent='Sample opened as an editable unsaved copy. Run when ready; Save As to keep your work.';note('Opened Learn sample: '+name);
+ if(id==='visitplan'){
+   showFile('main.ts');
+   $('project-message').textContent='Build and Run checks TypeScript locally. Download a project backup to keep the source.';
+   await buildAndRun();
+ }
  if(id==='museum'){
    showFile('report.sql');
    $('project-message').textContent='Museum Picks · Vote in Preview. Project backup saves code, not votes. Website ZIP shows the starting tally.';
@@ -173,9 +267,20 @@ function renderLearn(host){
  const next=button('Next',event=>{if(busy)return;learnStep++;updateDirty();refreshLearnAfterAction(event,'navigate')});next.disabled=learnStep>=steps.length-1;
  const mark=button(learnCompleted.has(learnStep)?'Uncheck step':'Mark step checked',event=>{if(busy)return;if(learnCompleted.has(learnStep))learnCompleted.delete(learnStep);else learnCompleted.add(learnStep);updateDirty();refreshLearnAfterAction(event,'mark')});mark.dataset.learnControl='mark';
  actions.append(open,button('Run website',()=>runPreview()));guide.append(actions);section('Reflect',instruction.reflect,'reflect');if(instruction.extend)section('Extend your learning',instruction.extend,'extend');const navigation=document.createElement('div');navigation.className='learn-actions learn-navigation';navigation.append(prev,next,mark);guide.append(navigation,text('small','Step checks are self-reported, not grades. Save to preserve your place and checked activities. JSON project backups and recovery include learning progress; website ZIP files contain source only.'));
- if(learnId!=='museum'&&learnId!=='flaskpoll'&&(learnStep===steps.length-1||learnCompleted.size===steps.length)){const compare=document.createElement('div');compare.className='learn-comparison';const link=document.createElement('a');link.className='learn-comparison-link';link.href='./learn-completed.html?lesson='+encodeURIComponent(lesson.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View completed example ↗';compare.append(text('h4','Compare your work'),text('p','See one possible finished result, with its source and running preview. Opens in a new read-only tab; your project stays unchanged.'),link);guide.append(compare)}
+ if(learnId!=='visitplan'&&learnId!=='museum'&&learnId!=='flaskpoll'&&(learnStep===steps.length-1||learnCompleted.size===steps.length)){const compare=document.createElement('div');compare.className='learn-comparison';const link=document.createElement('a');link.className='learn-comparison-link';link.href='./learn-completed.html?lesson='+encodeURIComponent(lesson.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View completed example ↗';compare.append(text('h4','Compare your work'),text('p','See one possible finished result, with its source and running preview. Opens in a new read-only tab; your project stays unchanged.'),link);guide.append(compare)}
 
- if(learnId==='museum'){
+ if(learnId==='visitplan'){
+   const demo=document.createElement('section');demo.className='learn-guide';
+   const actions=document.createElement('div');actions.className='learn-actions';
+   for(const path of ['main.ts','visit.ts','index.html'])actions.append(button(path,()=>showFile(path)));
+   demo.append(text('small','TYPESCRIPT · TWO FILES'),text('h3','Museum Visit Planner'),
+     text('p','main.ts imports planVisit from visit.ts. With 60 minutes, how many 15-minute stops fit?'),actions,
+     text('p','1. Change 60 to 90 in main.ts. Build and Run to see six stops.'),
+     text('p','2. Try a quoted number like "90". Click the type error in Problems to find the line. Remove the quotes and rebuild.'),
+     text('p','3. Change minutesPerStop in visit.ts. Rebuild from main.ts to test your plan.'),
+     text('small','Project backup keeps editable files. Built ZIP runs the website without a compiler.'));
+   host.prepend(demo);
+ }else if(learnId==='museum'){
    const demo=document.createElement('section');
    demo.className='learn-guide';
    const copied=models.has('studio-poll.js'),codeFile=copied?'script.js':'report.js';
@@ -198,11 +303,11 @@ function setActivity(name){hideWelcome();if(activity===name&&sidebar){sidebar=fa
 function setView(v){hideWelcome();if(expandedPreview){({sidebar,bottom}=expandedPreview);expandedPreview=null;syncExpandPreview()}view=v;applyLayout()}
 function syncWordWrap(){const b=$('word-wrap-toggle');b.textContent='Word wrap: '+(wordWrap==='on'?'On':'Off');b.setAttribute('aria-pressed',String(wordWrap==='on'))}
 function applyLayout(){syncWordWrap();wb.dataset.view=view;wb.classList.toggle('sidebar-hidden',!sidebar);wb.classList.toggle('bottom-hidden',!bottom);document.documentElement.dataset.theme=theme;monaco.editor.setTheme(theme==='dark'?'vs-dark':'vs');for(const b of document.querySelectorAll('[data-activity]'))b.setAttribute('aria-pressed',String(sidebar&&b.dataset.activity===activity));for(const b of document.querySelectorAll('.view-buttons button'))b.setAttribute('aria-pressed',String(b.dataset.command===view));requestAnimationFrame(()=>{editor.layout();updateDimensions()});persistLayout()}
-function renderPanel(){const markers=monaco.editor.getModelMarkers({}).filter(m=>[...models.values()].some(x=>x.uri.toString()===m.resource.toString()));const count=markers.length+projectChecks.issues.length;$('problem-count').textContent=count;$('diagnostic-status').textContent='Problems: '+count;for(const b of document.querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',String(b.dataset.panel===panel));const host=$('panel-content');host.replaceChildren();if(panel==='problems'){renderProblems(host,markers)}else if(panel==='output'){for(const line of output.slice(-30))host.append(text('p',line))}else if(panel==='inspector'){renderInspector(host)}else{renderConsole(host)}$('console-tools').hidden=panel!=='console';$('diagnostics-tools').hidden=panel!=='problems'}
+function renderPanel(){const markers=monaco.editor.getModelMarkers({}).filter(m=>[...models.values()].some(x=>x.uri.toString()===m.resource.toString()));const count=markers.length+projectChecks.issues.length+buildIssues.length;$('problem-count').textContent=count;$('diagnostic-status').textContent='Problems: '+count;for(const b of document.querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',String(b.dataset.panel===panel));const host=$('panel-content');host.replaceChildren();if(panel==='problems'){renderProblems(host,markers)}else if(panel==='output'){for(const line of output.slice(-30))host.append(text('p',line))}else if(panel==='inspector'){renderInspector(host)}else{renderConsole(host)}$('console-tools').hidden=panel!=='console';$('diagnostics-tools').hidden=panel!=='problems'}
 
 
 function renderProblems(host,markers){
- const rows=projectChecks.issues.map(i=>({...i,origin:'Project check'}));
+ const rows=[...buildIssues,...projectChecks.issues.map(i=>({...i,origin:'Project check'}))];
  for(const m of markers){const path=[...models].find(([,x])=>x.uri.toString()===m.resource.toString())?.[0];if(path)rows.push({path,line:m.startLineNumber,column:m.startColumn,level:m.severity===monaco.MarkerSeverity.Error?'error':m.severity===monaco.MarkerSeverity.Warning?'warning':'info',message:m.message,origin:'Editor'})}
  const q=diagnosticQuery.trim().toLowerCase(),visible=rows.filter(r=>(diagnosticLevel==='all'||r.level===diagnosticLevel)&&(!q||[r.path,r.message,r.origin,r.code||''].some(v=>v.toLowerCase().includes(q))));
  $('diagnostics-summary').textContent=diagnosticTimer?'Checking project…':projectChecks.htmlFiles+' HTML page(s) · '+visible.length+' / '+rows.length+' messages'+(projectChecks.truncated?' · check limit reached':'');
@@ -259,7 +364,7 @@ function loadProject(raw,id,rev){
  for(const [path,m] of newModels){models.set(path,m);m.onDidChangeContent(()=>{updateDirty();renderTabs();if(activity==='search')renderSearchResults()})}
  tabs=[...data.workspace.tabs];active=null;expanded=new Set(data.workspace.expanded);selected=data.workspace.selected;
  if(data.workspace.active){showFile(data.workspace.active);if(data.workspace.cursor)editor.setPosition(editor.getModel().validatePosition(data.workspace.cursor));selected=data.workspace.selected}else setNoActive();
- refreshProject();clearProjectMessage();if(l){activity='learn';sidebar=true;if(expandedPreview){expandedPreview=null;syncExpandPreview()}view='split';renderSidebar();applyLayout();scrollToActiveLearn()}else if(activity==='learn')renderSidebar();hideWelcome();
+ updateBuilder(true);refreshProject();clearProjectMessage();if(l){activity='learn';sidebar=true;if(expandedPreview){expandedPreview=null;syncExpandPreview()}view='split';renderSidebar();applyLayout();scrollToActiveLearn()}else if(activity==='learn')renderSidebar();hideWelcome();
 }
 function nameDialog(kind){if(busy)return;projectOperation=kind;clearProjectMessage();$('project-dialog-title').textContent=kind==='new'?'New website project':'Save project as';$('project-name').value=kind==='new'?BLANK_PROJECT_NAME:name;$('project-dialog').showModal();$('project-name').select()}
 async function saveProject(asName=null){
@@ -280,7 +385,7 @@ $('saved-dialog').addEventListener('keydown',e=>cycleDialog(e,$('saved-dialog'),
 $('saved-dialog').addEventListener('close',()=>{const target=savedReturnFocus;savedReturnFocus=null;if(target?.isConnected&&target.getClientRects().length)target.focus({preventScroll:true});else document.querySelector('.menubar details:first-child summary')?.focus({preventScroll:true})});
 async function importFile(file){if(busy||!file)return;busy=true;clearProjectMessage();try{if(file.size>MAX_BACKUP)throw Error('Project backup exceeds 8 MB.');const raw=JSON.parse(await file.text()),legacyImages=raw?.projectId==='web-blank'&&raw?.assets&&Object.keys(raw.assets).length>0;const copy=studioCopy(raw);const data=await verifyProjectImages(copy?.project??importProject(raw));if(!canDiscard())return;loadProject(data,null,null);baseline='';updateDirty();note('Imported project as unsaved copy. Run only trusted source.');$('project-message').textContent=copy?.message??'Imported as unsaved copy. Save As or download a backup. No imported code has run.'+(legacyImages?' Library PNGs and a credit note were preserved. Use relative image paths; replace regular Studio assetURL(path) calls with ordinary relative paths when needed. Link CSS and JS in HTML.':'')}catch(e){projectError(e);if(welcomeActive)$('welcome-message').textContent=e.message}finally{busy=false;$('import-file').value=''}}
 $('import-file').onchange=e=>importFile(e.target.files[0]);
-async function downloadWebsiteZip(){try{const project=captureProject(),source=Object.fromEntries(project.entries.filter(n=>n.kind==='file'&&!n.asset).map(n=>[n.path,n.text])),filename=safeFilename(),runtime=usesPhaser(source)?await loadManagedPhaser():null;const bytes=exportZip(project,runtime),url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'})),a=document.createElement('a');a.href=url;a.download=filename+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note('Downloaded standard website ZIP.');$('project-message').textContent=learnId==='museum'?'Website ZIP shows the original tally. Download project backup to keep the editable SQLite demo.':'Website ZIP download requested. Check Downloads. ZIP is for website files; JSON backup retains workspace and learning progress.'}catch(e){projectError(e)}}
+async function downloadWebsiteZip(){if(linkedEntry(allSource())!==null)return downloadBuilt();try{const project=captureProject(),source=Object.fromEntries(project.entries.filter(n=>n.kind==='file'&&!n.asset).map(n=>[n.path,n.text])),filename=safeFilename(),runtime=usesPhaser(source)?await loadManagedPhaser():null;const bytes=exportZip(project,runtime),url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'})),a=document.createElement('a');a.href=url;a.download=filename+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note('Downloaded standard website ZIP.');$('project-message').textContent=learnId==='museum'?'Website ZIP shows the original tally. Download project backup to keep the editable SQLite demo.':'Website ZIP download requested. Check Downloads. ZIP is for website files; JSON backup retains workspace and learning progress.'}catch(e){projectError(e)}}
 async function importWebsiteZip(file){if(busy||!file)return;busy=true;clearProjectMessage();try{if(file.size>ZIP_LIMIT)throw Error('ZIP archive exceeds 8 MB.');const data=await verifyProjectImages(await importZip(await file.arrayBuffer(),file.name.replace(/\.zip$/i,'').slice(0,80)||'Imported website'));if(!canDiscard())return;loadProject(data,null,null);baseline='';updateDirty();note('Imported website ZIP as unsaved copy. No code has run.');$('project-message').textContent='ZIP imported as unsaved copy. Save As to keep it. No code has run.'}catch(e){projectError(e)}finally{busy=false;$('zip-file').value=''}}
 $('zip-file').onchange=e=>importWebsiteZip(e.target.files[0]);
 async function importHtmlFile(file){if(busy||!file)return;busy=true;clearProjectMessage();try{if(file.size>HTML_IMPORT_BYTES)throw Error('HTML file exceeds 1 MB. Keep the original standalone file.');const project=importHtmlArtifact(file.name,new Uint8Array(await file.arrayBuffer()));if(!canDiscard())return;loadProject(project,null,null);baseline='';updateDirty();note('Imported standalone HTML as unsaved copy. Run only trusted source.');$('project-message').textContent='HTML imported as unsaved copy. Original HTML preserved as index.html; no code has run. Keep your original source backup. Separate files and external dependencies are not imported.'}catch(e){projectError(e)}finally{busy=false;$('html-file').value=''}}
@@ -402,7 +507,7 @@ $('task-help-search').addEventListener('input',updateTaskHelp);
 $('task-help-close').onclick=()=>$('task-help-dialog').close();
 $('task-help-dialog').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();$('task-help-dialog').close();return}cycleDialog(e,$('task-help-dialog'),$('task-help-title'))});
 $('task-help-dialog').addEventListener('close',()=>{if(taskHelpReturn?.isConnected&&taskHelpReturn.getClientRects().length)taskHelpReturn.focus({preventScroll:true});else document.querySelector('.menubar details:last-of-type summary')?.focus({preventScroll:true});taskHelpReturn=null});
-const commands={taskHelp:openTaskHelp,privacyHelp:openPrivacyHelp,savingHelp:openSavingHelp,welcome:showWelcome,importVideo:()=>{if(!busy)$('video-file').click()},importAudio:()=>{if(!busy)$('audio-file').click()},importImage:()=>{if(!busy)$('image-file').click()},zipExport:downloadWebsiteZip,zipImport:()=>{if(!busy){clearProjectMessage();$('zip-file').click()}},importHtml:()=>{if(!busy){clearProjectMessage();$('html-file').click()}},importPhaser:()=>{if(!busy){clearProjectMessage();$('phaser-file').click()}},recovery:openRecovery,history:openHistory,recent:openProjects,newproject:()=>nameDialog('new'),save:()=>saveProject(),saveas:()=>nameDialog('saveas'),openproject:openProjects,import:()=>{if(!busy){clearProjectMessage();$('import-file').click()}},run:()=>{hideWelcome();return runPreview()},previewFile:()=>{if(active&&/\.html?$/i.test(active))runPreview(active);else{$('preview-status').textContent='Select an HTML file in Explorer before using Preview file.';if(view==='code')setView('split')}},stop:stopPreview,console:()=>{panel='console';bottom=true;applyLayout();renderPanel()},export:download,backup:downloadBackup,newfile:()=>fileDialog('file'),newfolder:()=>fileDialog('folder'),rename:()=>fileDialog('rename'),delete:deleteSelected,reset,undo:()=>{if(active)editor.trigger('workbench','undo',null)},redo:()=>{if(active)editor.trigger('workbench','redo',null)},find:()=>action('actions.find'),replace:()=>action('editor.action.startFindReplaceAction'),format:async()=>{await action('editor.action.formatDocument');note('Format requested for '+(active||'no file'))},selectall:()=>action('editor.action.selectAll'),focus:()=>editor.focus(),explorer:()=>{sidebar=!sidebar;applyLayout()},code:()=>setView('code'),split:()=>setView('split'),preview:()=>setView('preview'),bottom:()=>{bottom=!bottom;applyLayout()},theme:()=>{theme=theme==='dark'?'light':'dark';applyLayout()},wrap:()=>{wordWrap=wordWrap==='on'?'off':'on';editor.updateOptions({wordWrap});syncWordWrap();persistLayout()},learn:()=>{hideWelcome();activity='learn';sidebar=true;renderSidebar();applyLayout()},help:openScopeHelp};
+const commands={build:buildAndRun,builtZip:downloadBuilt,taskHelp:openTaskHelp,privacyHelp:openPrivacyHelp,savingHelp:openSavingHelp,welcome:showWelcome,importVideo:()=>{if(!busy)$('video-file').click()},importAudio:()=>{if(!busy)$('audio-file').click()},importImage:()=>{if(!busy)$('image-file').click()},zipExport:downloadWebsiteZip,zipImport:()=>{if(!busy){clearProjectMessage();$('zip-file').click()}},importHtml:()=>{if(!busy){clearProjectMessage();$('html-file').click()}},importPhaser:()=>{if(!busy){clearProjectMessage();$('phaser-file').click()}},recovery:openRecovery,history:openHistory,recent:openProjects,newproject:()=>nameDialog('new'),save:()=>saveProject(),saveas:()=>nameDialog('saveas'),openproject:openProjects,import:()=>{if(!busy){clearProjectMessage();$('import-file').click()}},run:()=>{hideWelcome();return runPreview()},previewFile:()=>{if(active&&/\.html?$/i.test(active))runPreview(active);else{$('preview-status').textContent='Select an HTML file in Explorer before using Preview file.';if(view==='code')setView('split')}},stop:stopPreview,console:()=>{panel='console';bottom=true;applyLayout();renderPanel()},export:download,backup:downloadBackup,newfile:()=>fileDialog('file'),newfolder:()=>fileDialog('folder'),rename:()=>fileDialog('rename'),delete:deleteSelected,reset,undo:()=>{if(active)editor.trigger('workbench','undo',null)},redo:()=>{if(active)editor.trigger('workbench','redo',null)},find:()=>action('actions.find'),replace:()=>action('editor.action.startFindReplaceAction'),format:async()=>{await action('editor.action.formatDocument');note('Format requested for '+(active||'no file'))},selectall:()=>action('editor.action.selectAll'),focus:()=>editor.focus(),explorer:()=>{sidebar=!sidebar;applyLayout()},code:()=>setView('code'),split:()=>setView('split'),preview:()=>setView('preview'),bottom:()=>{bottom=!bottom;applyLayout()},theme:()=>{theme=theme==='dark'?'light':'dark';applyLayout()},wrap:()=>{wordWrap=wordWrap==='on'?'off':'on';editor.updateOptions({wordWrap});syncWordWrap();persistLayout()},learn:()=>{hideWelcome();activity='learn';sidebar=true;renderSidebar();applyLayout()},help:openScopeHelp};
 for(const b of document.querySelectorAll('[data-command]'))b.onclick=async()=>{document.querySelectorAll('.menubar details[open]').forEach(d=>d.open=false);try{if(b.dataset.command==='recovery')await openRecovery(b.closest('details')?.querySelector('summary')||b);else if(b.dataset.command==='savingHelp')openSavingHelp(b.closest('details')?.querySelector('summary')||b);else if(b.dataset.command==='privacyHelp')openPrivacyHelp(b.closest('details')?.querySelector('summary')||b);else if(b.dataset.command==='taskHelp')openTaskHelp(b.closest('details')?.querySelector('summary')||b);else if(b.dataset.command==='help')openScopeHelp(b.closest('details')?.querySelector('summary')||b);else if(['openproject','recent'].includes(b.dataset.command))await openProjects(b.closest('details')?.querySelector('summary')||b);else await commands[b.dataset.command]()}catch(e){note('Command error: '+String(e));panel='output';renderPanel()}};
 for(const b of document.querySelectorAll('[data-activity]'))b.onclick=()=>setActivity(b.dataset.activity);
 for(const b of document.querySelectorAll('[data-panel]'))b.onclick=()=>{panel=b.dataset.panel;if(panel!=='inspector'&&inspectEnabled)toggleInspector(false);renderPanel()};

@@ -30,3 +30,5 @@ console.log('Professional workbench hosting output prepared in dist; index.html 
 // Museum Picks loads its local SQLite worker only on Run.
 await mkdir('dist/museum-sqlite',{recursive:true});
 for(const asset of ['LICENSE','sql-wasm.js','sql-wasm.wasm','starter.sql','poll-worker.js'])await copyFile('museum-sqlite/'+asset,'dist/museum-sqlite/'+asset);
+
+execFileSync('python3',['package_compiler.py'],{stdio:'inherit'});

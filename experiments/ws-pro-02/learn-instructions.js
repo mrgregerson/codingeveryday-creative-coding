@@ -1,6 +1,7 @@
 // Original instructional scaffolding, keyed to stable learning activity IDs.
 // These are prompts and observable outcomes, not automatic grading or answer keys.
 const content={
+ visitplan:{'build-visit':['Use two TypeScript files.','How many stops will fit?',"In main.ts, change 60 to 90. Choose Build and Run.","Six exhibits fit into 90 minutes.",'What changes when you adjust the duration of one stop?']},
  museum:{
   "read-results": [
     "Read a SQLite report in the preview.",

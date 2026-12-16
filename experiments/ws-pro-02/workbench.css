@@ -188,3 +188,10 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
 .flask-entry p{font-size:12px;line-height:1.5;margin:5px 0 10px}
 .flask-entry button{border:1px solid var(--border);border-radius:4px;background:var(--blue);color:white;white-space:normal;padding:6px 10px}
 #flask-launch{font-weight:650;margin:0 0 5px}
+
+#build-tools:not([hidden]){display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:5px 7px;background:var(--surface);border-bottom:1px solid var(--border);font-size:12px}
+#build-entry{min-width:74px;max-width:100%;flex:1;width:80px;color:var(--text);background:var(--bg);font:inherit;padding:4px;border:1px solid var(--border)}
+#build-now,.build-jump{background:#09639a;color:white;padding:5px 9px}
+#build-now:hover,.build-jump:hover{background:#084f7b}
+#preview-host .build-jump{align-self:flex-start;margin:20px;max-width:90%;white-space:normal;overflow-wrap:anywhere}
+#build-tools button:disabled{opacity:.55}

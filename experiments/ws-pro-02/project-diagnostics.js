@@ -53,7 +53,7 @@ export function diagnoseProject(files,assets={}){
   if(kind==='css-image'&&value.startsWith('#'))return;
   const resolved=resolveLocal(value,all,path);
   if(!resolved){const match=resolveLocal(value.toLowerCase(),folded,path.toLowerCase());if(match)add(path,a.offset,'path-case','Check path capitalization: '+value.slice(0,160)+'; project file is '+folded[match]);else add(path,a.offset,'missing-'+kind,'Missing or unsupported '+kind+' reference: '+value.slice(0,160));return}
-  if(kind==='stylesheet'&&!/\.css$/i.test(resolved)||kind==='script'&&!/\.js$/i.test(resolved)||mediaType[kind]&&!assets[resolved]?.mime?.startsWith(mediaType[kind])||kind==='css-image'&&!assets[resolved]?.mime?.startsWith('image/'))add(path,a.offset,'wrong-type','Reference is not a supported '+kind+' file: '+value.slice(0,160));
+  if(kind==='stylesheet'&&!/\.css$/i.test(resolved)||kind==='script'&&!/\.(m?js|ts)$/i.test(resolved)||mediaType[kind]&&!assets[resolved]?.mime?.startsWith(mediaType[kind])||kind==='css-image'&&!assets[resolved]?.mime?.startsWith('image/'))add(path,a.offset,'wrong-type','Reference is not a supported '+kind+' file: '+value.slice(0,160));
  }
  for(const [path,source] of Object.entries(files)){if(typeof source!=='string'||source.length>250000){truncated=true;continue}scanned+=source.length;if(scanned>1500000){truncated=true;break}included.push([path,source]);if(/\.html?$/i.test(path)){const tags=htmlTags(source),ids=new Set();for(const {attrs} of tags)if(attrs.id?.value){const id=attrs.id.value;if(ids.has(id))add(path,attrs.id.offset,'duplicate-id','Duplicate HTML ID: '+id.slice(0,160));ids.add(id)}index.set(path,{tags,ids})}}
  if(!Object.hasOwn(files,'index.html'))add('',0,'missing-entry','Create index.html at the project root before running.','error');
@@ -62,7 +62,7 @@ export function diagnoseProject(files,assets={}){
    if(tag==='inline-css')for(const url of cssUrls(css))check(path,{value:url.value,offset:offset+url.offset},'css-image');
    if(['a','area'].includes(tag))check(path,a.href,'page');
    if(tag==='link'&&a.rel?.value.toLowerCase()==='stylesheet')check(path,a.href,'stylesheet');
-   if(tag==='script'&&a.src){if(a.type?.value==='module')add(path,a.src.offset,'unsupported-module','Module scripts are not supported in this preview.','info');else check(path,a.src,'script')}
+   if(tag==='script'&&a.src){check(path,a.src,'script')}
    if(tag==='img'){check(path,a.src,'image');if(!Object.hasOwn(a,'alt'))add(path,a.src?.offset??offset,'missing-alt','Image has no alt attribute; add a text alternative or alt="" for decoration.','info')}
    if(tag==='audio'||tag==='video'){check(path,a.src,tag);if(tag==='video')check(path,a.poster,'image')}
    // Source is context-dependent; verify existence, not inferred parent type.
