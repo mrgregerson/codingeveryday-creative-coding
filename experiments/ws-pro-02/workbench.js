@@ -136,10 +136,16 @@ async function openFlaskLesson(event){
   $(welcomeActive?'welcome-message':'project-message').textContent='Could not open the lesson. Reconnect and reload.';
  }finally{trigger.disabled=false}
 }
+const ticketLesson={
+ title:'Intro to Flask · Museum tickets',level:'5-minute mini lesson',
+ description:'Change the ticket limit and see how a Python web app responds.',
+ focus:['Python','Flask']
+};
+const learnCards=[ticketLesson,...LEARN_SAMPLES];
+function openCard(item){
+ return item===ticketLesson?openFlaskLesson:()=>openLearnSample(item.id);
+}
 function renderLearn(host){
- const lab=document.createElement('section');lab.className='flask-entry';
- lab.append(text('small','MINI LESSON · 5 MIN'),text('h3','Intro to Flask'),text('p','Try a Python web app. Predict what happens when a museum changes its ticket limit.'),button('Open Flask Lab',openFlaskLesson,'flask-open'));
- host.append(lab);
 
  host.append(text('h3','SAMPLE PROJECTS'),text('p','Explore a working website, follow the guided activities and make it your own. Each sample opens as a new editable copy. Save your current work before switching.'));
  const lesson=LEARN_SAMPLES.find(s=>s.id===learnId);
@@ -169,7 +175,7 @@ function renderLearn(host){
 
  host.prepend(guide);
  }
- for(const item of LEARN_SAMPLES){const card=document.createElement('section');card.className='learn-card';if(item.id===learnId){card.classList.add('learn-current');card.append(text('span',learnSolution?'ACTIVE — REPAIRED VERSION':'ACTIVE PROJECT'))}card.append(text('h3',item.title),text('small',item.level),text('p',item.description),text('p',item.focus.join(' · ')),button('Open '+item.title.slice(5),()=>openLearnSample(item.id),'learn-open'));if(item.hasSolution)card.append(button('Open repaired Debugging Workshop',()=>openLearnSample(item.id,true),'learn-open'));host.append(card)}
+ for(const item of learnCards){const card=document.createElement('section');card.className='learn-card';if(item.id&&item.id===learnId){card.classList.add('learn-current');card.append(text('span',learnSolution?'ACTIVE — REPAIRED VERSION':'ACTIVE PROJECT'))}card.append(text('h3',item.title),text('small',item.level),text('p',item.description),text('p',item.focus.join(' · ')),button(item===ticketLesson?'Open Flask Lab':'Open '+item.title.slice(5),openCard(item),'learn-open'));if(item.hasSolution)card.append(button('Open repaired Debugging Workshop',()=>openLearnSample(item.id,true),'learn-open'));host.append(card)}
  host.append(button('Keyboard help',()=>commands.help()));
 }
 
@@ -404,13 +410,21 @@ const templates=[['club','Multi-page website'],['portable','Portfolio website'],
 async function openWelcomeTemplate(id,label){if(busy)return;busy=true;try{const project=await verifyProjectImages(buildLearnProject(id));if(!canDiscard())return;loadProject({...project,name:label},null,null);baseline='';updateDirty();activity='explorer';sidebar=true;setView('split');renderSidebar();$('project-message').textContent='Template opened as an editable unsaved copy. Run when ready.';note('Opened template '+label)}catch(e){projectError(e);if(welcomeActive)$('welcome-message').textContent=e.message}finally{busy=false}}
 function applyWelcomePreset(preset){if(busy)return;if(expandedPreview){expandedPreview=null;syncExpandPreview()}activity=preset==='learning'?'learn':'explorer';sidebar=true;bottom=preset==='development';view=preset==='development'?'code':'split';if(preset==='development')panel='problems';renderSidebar();applyLayout();renderPanel();hideWelcome(true)}
 function initWelcome(){
- const lab=button('Intro to Flask · Museum tickets · 5 min',openFlaskLesson,'welcome-link');
- lab.id='flask-launch';
- $('welcome-lessons').before(lab);
  $('welcome-close').onclick=()=>hideWelcome(true);$('welcome-continue').onclick=()=>hideWelcome(true);$('welcome-startup').onchange=e=>setWelcomePreference(e.target.checked);
  $('welcome-templates-toggle').onclick=()=>{const h=$('welcome-templates');h.hidden=!h.hidden;$('welcome-templates-toggle').setAttribute('aria-expanded',String(!h.hidden))};
  for(const [id,label] of templates)$('welcome-templates').append(button(label,()=>openWelcomeTemplate(id,label)));
- for(const lesson of [LEARN_SAMPLES.find(s=>s.id==='flaskpoll'), ...LEARN_SAMPLES.slice(0,6)]){const b=button('',()=>openLearnSample(lesson.id));const level=text('span',lesson.level),desc=text('span',lesson.level+' · '+lesson.description);level.className='welcome-level';level.setAttribute('aria-hidden','true');desc.className='welcome-description';b.title=lesson.description;b.append(text('strong',lesson.title),level,desc);$('welcome-lessons').append(b)}
+ for(const lesson of learnCards){
+  const b=button('',openCard(lesson));
+  if(lesson===ticketLesson){
+   b.id='flask-launch';
+   b.style.gridColumn='1 / -1';
+  }
+  const level=text('span',lesson.level),desc=text('span',lesson.level+' · '+lesson.description);
+  level.className='welcome-level';level.setAttribute('aria-hidden','true');
+  desc.className='welcome-description';b.title=lesson.description;
+  b.append(text('strong',lesson.title),level,desc);
+  $('welcome-lessons').append(b);
+ }
  for(const b of document.querySelectorAll('[data-launch]'))b.onclick=()=>b.dataset.launch==='recovery'?openRecovery(b):b.dataset.launch==='openproject'?openProjects(b):b.dataset.launch==='help'?openScopeHelp(b):commands[b.dataset.launch]();
  for(const b of document.querySelectorAll('[data-preset]'))b.onclick=()=>applyWelcomePreset(b.dataset.preset);
 }
