@@ -61,15 +61,15 @@ const steps=[
     "HTML",
     "How does the database recognize a choice?",
     "Insert the form before the results section. The three option values match exhibit IDs. The required field prevents empty votes. Wait for the next step to submit.",
-    "<form id=\"ballot\">\n  <label for=\"choice\">Choose an exhibit</label>\n  <select id=\"choice\" required>\n    <option value=\"\">Choose…</option>\n    <option value=\"1\">Fossils</option>\n    <option value=\"2\">Space</option>\n    <option value=\"3\">Robotics</option>\n  </select>\n  <button type=\"submit\">Vote</button>\n  <p id=\"message\" role=\"status\"></p>\n</form>",
+    "<form id=\"ballot\">\n  <label for=\"choice\">Choose an exhibit</label>\n  <select id=\"choice\" required>\n    <option value=\"\">Choose…</option>\n    <option value=\"1\">Fossils</option>\n    <option value=\"2\">Space</option>\n    <option value=\"3\">Robotics</option>\n  </select>\n  <button type=\"button\">Vote</button>\n  <p id=\"message\" role=\"status\"></p>\n</form>",
     "A label, selector and Vote button appear above the results."
   ],
   [
     "Connect the button",
     "JS",
     "What happens when someone clicks Vote?",
-    "Add the submit listener below showResults. Prevent a page reload. The supplied recordVote helper sends the selected ID to SQLite and returns freshly sorted rows for showResults.",
-    "const ballot = document.querySelector('#ballot');\nballot.addEventListener('submit', async event => {\n  event.preventDefault();\n  const choice = ballot.querySelector('select');\n  const button = ballot.querySelector('button');\n  const message = ballot.querySelector('#message');\n  if (button.disabled) return;\n  button.disabled = true;\n  try {\n    const rows = await recordVote(Number(choice.value));\n    showResults(rows);\n    message.textContent = 'Vote recorded. Next visitor!';\n    ballot.reset();\n    choice.focus();\n  } catch (error) {\n    message.textContent = error.message;\n  } finally {\n    button.disabled = false;\n  }\n});",
+    "Add the click listener below showResults. Validate the selection. The supplied recordVote helper sends the selected ID to SQLite and returns freshly sorted rows for showResults.",
+    "const ballot = document.querySelector('#ballot');\nballot.querySelector('button').addEventListener('click', async () => {\n  if (!ballot.reportValidity()) return;\n  const choice = ballot.querySelector('select');\n  const button = ballot.querySelector('button');\n  const message = ballot.querySelector('#message');\n  if (button.disabled) return;\n  button.disabled = true;\n  try {\n    const rows = await recordVote(Number(choice.value));\n    showResults(rows);\n    message.textContent = 'Vote recorded. Next visitor!';\n    ballot.reset();\n    choice.focus();\n  } catch (error) {\n    message.textContent = error.message;\n  } finally {\n    button.disabled = false;\n  }\n});",
     "Choose Robotics and vote. Its count increases. The list updates without duplicate rows."
   ],
   [
@@ -89,7 +89,9 @@ const fresh=()=>({HTML:'',CSS:'',SQL:'',JS:''});
 let files=fresh(),step=0,tab='HTML',dirty=false,generation=0;
 const poll=pollSession(()=>$('page'),'../poll-worker.js',(rows,id,n)=>{
   display(rows);
-  say('Saved vote '+n+' for exhibit '+id+'. Compare the list and query order.');
+  if(step===9 && JSON.stringify(rows)===JSON.stringify([['Robotics',3],['Fossils',2],['Space',1]])){
+    say('The query passed the three-vote test. Does the page also show Robotics first?');
+  }else say('Saved vote '+n+' for exhibit '+id+'. Compare the list and query order.');
 });
 function display(rows){
   $('count').textContent=(3+poll.count)+' votes in session';
