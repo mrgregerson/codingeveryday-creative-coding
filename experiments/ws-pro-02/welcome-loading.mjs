@@ -1,4 +1,5 @@
 // Run after npm run build with a local static server. Supply the workbench URL as argv[2].
+import {PHASER_MARKER,PHASER_LICENSE,PHASER_PATH,PHASER_LICENSE_PATH} from './managed-phaser.js';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import {LEARN_SAMPLES} from './learn-samples.js';
@@ -91,5 +92,70 @@ try{
  await command('run');await wait('#preview-host iframe');
  await start();await page.uncheck('#welcome-startup');await start();await editor();
  await command('welcome');await page.check('#welcome-startup');await start();await wait('#welcome-heading');idle();
+ // additional resource checks
+ // Delay the editor response and repeat the action while it is pending.
+ let editorRequests=0;
+ await page.route('**/editor.main-*.js',async route=>{
+  editorRequests++;
+  await new Promise(resolve=>setTimeout(resolve,1100));
+  await route.continue();
+ });
+ await start();await click('#welcome-continue');await wait('#resource-status');
+ assert.match(await page.innerText('#resource-status'),/Loading Code editor/);
+ await click('#welcome-continue');await editor();assert.equal(editorRequests,1);
+ await page.unroute('**/editor.main-*.js');
+ await page.locator('#resource-status').waitFor({state:'hidden'});
+ console.log('slow editor and repeat selection');
+ await start();
+ const restore=async files=>{
+  await page.setInputFiles('#import-file',{name:'lesson.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(files))});
+  await page.waitForFunction(()=>document.querySelector('#import-file').files.length===0);
+  await editor();
+ };
+ const source={'index.html':'<!doctype html><title>Test</title>','bad.js':'const num = ;','bad.css':'p { color: ; }','bad.json':'{"answer": }'};
+ await restore(source);await worker('html');
+ const panelText=()=>page.innerText('#panel-content');
+ assert(!page.workers().some(w=>/(ts|css|json)\.worker-/.test(w.url())));
+ assert.match(await panelText(),/opened files/);
+ const checkAll=()=>page.locator('#diagnostics-refresh').evaluate(b=>b.click());
+ await checkAll();
+ for(const ext of ['js','json','css']){
+  await page.waitForFunction(ext=>document.querySelector('#panel-content').textContent.includes('bad.'+ext+':'),ext);
+ }
+ console.log('unopened JS, JSON and CSS diagnostics');
+ const prior=page.workers();
+ page.on('dialog',d=>d.accept());
+ await restore({'index.html':'<!doctype html><title>Next</title>'});
+ await page.waitForTimeout(700);
+ assert.doesNotMatch(await panelText(),/bad\.(js|json|css)/);
+ const viewPanel=id=>page.locator('[data-panel="'+id+'"]').evaluate(b=>b.click());
+ await viewPanel('output');
+ assert.equal(await page.innerText('#panel-content strong'),'Project languages activated · html');
+ assert.match(await panelText(),/Code editor ready/);
+ await viewPanel('problems');
+ await restore(source);await checkAll();
+ await page.waitForFunction(()=>document.querySelector('#panel-content').textContent.includes('bad.js:'));
+ assert.deepEqual(page.workers().map(w=>prior.includes(w)),prior.map(()=>true));
+ console.log('project isolation and reuse of '+prior.length+' workers');
+ // A corrupt response must never reach the preview. Optional full runtime test
+ // uses the verified managed-runtime file supplied by the hosting build.
+ const phaserURL='**/managed-runtime/phaser.min.js';
+ const runtimeRequests=()=>requests.filter(s=>s.endsWith('/managed-runtime/phaser.min.js')).length;
+ assert.equal(runtimeRequests(),0);
+ await restore({'index.html':'<!doctype html><title>Engine</title><script src="vendor/phaser.min.js"></script>',
+  [PHASER_PATH]:PHASER_MARKER,[PHASER_LICENSE_PATH]:PHASER_LICENSE});
+ assert.equal(runtimeRequests(),0);
+ await page.route(phaserURL,r=>r.fulfill({body:'incomplete'}),{times:1});
+ await command('run');
+ await page.waitForFunction(()=>document.querySelector('#preview-status').textContent.includes('runtime size'));
+ assert.equal(await page.locator('#preview-host iframe').count(),0);
+ assert.equal(runtimeRequests(),1);
+ if(process.env.TEST_MANAGED_PHASER==='1'){
+  await command('run');await wait('#preview-host iframe');
+  await command('run');await wait('#preview-host iframe');
+  assert.equal(runtimeRequests(),2);
+  await viewPanel('output');assert.match(await panelText(),/Phaser 3.90.0 ready/);
+  console.log('verified Phaser retry and reuse');
+ }
  assert.deepEqual(errors,[]);console.log('template, preview and startup preference passed');
 } finally {await browser.close()}

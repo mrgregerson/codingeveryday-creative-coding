@@ -15,7 +15,7 @@ export async function verifyPhaserBytes(bytes){
 }
 export function verifiedPhaserText(runtime){if(!runtime||!verified.has(runtime))throw Error('Managed Phaser runtime has not been verified.');return runtime.text}
 let pending;
-export function loadManagedPhaser(){
- if(!pending)pending=(async()=>{const response=await fetch(new URL('./managed-runtime/phaser.min.js',document.baseURI),{credentials:'same-origin',cache:'force-cache',redirect:'error'});if(!response.ok)throw Error('Managed Phaser runtime unavailable. Try again while connected.');const reader=response.body?.getReader();if(!reader)throw Error('Managed Phaser response unavailable.');const out=new Uint8Array(PHASER_BYTES);let n=0;try{while(true){const {done,value}=await reader.read();if(done)break;if(n+value.length>out.length){await reader.cancel();throw Error('Managed Phaser runtime exceeds expected size.')}out.set(value,n);n+=value.length}}finally{reader.releaseLock()}return verifyPhaserBytes(out.subarray(0,n))})().catch(e=>{pending=null;throw e});
+export function loadManagedPhaser(onProgress){
+ if(!pending)pending=(async()=>{const response=await fetch(new URL('./managed-runtime/phaser.min.js',document.baseURI),{credentials:'same-origin',cache:'force-cache',redirect:'error'});if(!response.ok)throw Error('Managed Phaser runtime unavailable. Try again while connected.');const reader=response.body?.getReader();if(!reader)throw Error('Managed Phaser response unavailable.');const out=new Uint8Array(PHASER_BYTES);let n=0;try{while(true){const {done,value}=await reader.read();if(done)break;if(n+value.length>out.length){await reader.cancel();throw Error('Managed Phaser runtime exceeds expected size.')}out.set(value,n);n+=value.length;onProgress?.(n,out.length)}}finally{reader.releaseLock()}return verifyPhaserBytes(out.subarray(0,n))})().catch(e=>{pending=null;throw e});
  return pending;
 }

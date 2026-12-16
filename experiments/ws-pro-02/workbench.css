@@ -181,3 +181,5 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
 .task-help-note{border-top:1px solid var(--border);padding-top:9px;color:var(--muted)}
 .task-help-actions{display:flex;justify-content:flex-end;padding-top:12px}.task-help-actions button{border-color:var(--border);min-height:36px}
 @media(max-width:600px){.task-help-layout{grid-template-columns:1fr;gap:12px}#task-help-topics{grid-template-columns:1fr 1fr}#task-help-content{border-left:0;border-top:1px solid var(--border);padding:12px 0 0}}
+
+#resource-status{position:fixed;z-index:30;bottom:36px;right:12px;max-width:min(420px,90vw);padding:9px 13px;border:1px solid var(--border);border-left:4px solid var(--blue);border-radius:5px;background:var(--surface);color:var(--text);box-shadow:0 3px 12px #0003;pointer-events:none;font-size:13px}

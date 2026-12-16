@@ -1,4 +1,5 @@
 import './workbench.css';
+import {loadResource,observeResources} from './resource-registry.js';
 import {mediaMime,encodeImage,validateImages,verifyDecodedImage,verifyProjectImages,relativeImagePath,MEDIA_FILE_LIMIT} from './media-codec.js';
 import {exportZip,importZip,ZIP_LIMIT} from './project-zip.js';
 import {createPreview} from './preview-runtime.js';
@@ -13,7 +14,7 @@ import {LOG_LIMIT,filterLogs,explainDiagnostic} from './debug-console.js';
 import {ProjectTree,languageFor} from './project-tree.js';
 import {HELP_TOPICS,findHelp,renderHelpTopic} from './task-help.js';
 import {importPhaserArtifact,PHASER_HTML_LIMIT} from './phaser-import.js';
-import {usesPhaser,loadManagedPhaser,PHASER_PATH,PHASER_LICENSE_PATH} from './managed-phaser.js';
+import {usesPhaser,PHASER_PATH,PHASER_LICENSE_PATH} from './managed-phaser.js';
 import {importHtmlArtifact,HTML_IMPORT_BYTES} from './html-import.js';
 import {FORMAT,VERSION,MAX_BACKUP,projectName,validateProject,fromSourceMap,importProject,contentSignature,projectStore} from './project-store.js';
 import {DRAFT_DELAY,DRAFT_LIMIT,recoveryStore,createDraftQueue} from './recovery-store.js';
@@ -27,9 +28,39 @@ let tabs=[],active=null,epoch=0,activity='explorer',sidebar=true,bottom=true,pan
 try{const p=JSON.parse(localStorage.getItem('ced.wspro.layout.v1')||'{}');if(['dark','light'].includes(p.theme))theme=p.theme;if(['split','code','preview'].includes(p.view))view=p.view;if(typeof p.sidebar==='boolean')sidebar=p.sidebar;if(typeof p.bottom==='boolean')bottom=p.bottom;if(Number.isInteger(p.font)&&p.font>=11&&p.font<=24)font=p.font;if(typeof p.draftEnabled==='boolean')draftEnabled=p.draftEnabled;if(['on','off'].includes(p.wordWrap))wordWrap=p.wordWrap;if(typeof p.showWelcome==='boolean')showWelcomeOnStartup=p.showWelcome;}catch{}
 // Welcome owns navigation and storage. Loading a file never executes student code.
 let monaco, editor, editorLoad, lessons, activityInstruction;
+let resourceStates=[],progressTimer,wasPending=false;
+observeResources(states=>{
+ resourceStates=states;
+ const status=$('resource-status');
+ const pending=states.filter(r=>r.state==='loading').map(r=>r.label);
+ const failed=states.filter(r=>r.state==='unavailable').map(r=>r.label);
+ const show=message=>{status.textContent=message;status.hidden=false};
+ if(pending.length){
+  const message='Loading '+pending.join(', ')+'…';
+  if(!wasPending){clearTimeout(progressTimer);progressTimer=null}
+  if(status.hidden&&!progressTimer)progressTimer=setTimeout(()=>{
+   progressTimer=null;status.hidden=false;
+  },200);
+  status.textContent=message;
+ }else{
+  clearTimeout(progressTimer);progressTimer=null;
+  status.hidden=true;
+ }
+ wasPending=!!pending.length;
+ if(!pending.length&&failed.length){
+  show('Unavailable · '+failed.join(', ')+'. Save your work, reconnect and reload.');
+  progressTimer=setTimeout(()=>{status.hidden=true;progressTimer=null},6500);
+ }
+ if(panel==='output')renderPanel();
+});
+function renderResources(host){
+ const languages=new Set([...models.values()].map(m=>m.getLanguageId()).filter(id=>id!=='plaintext'));
+ host.append(text('strong','Project languages activated · '+([...languages].join(', ')||'none')));
+ host.append(text('p','Session resources · '+resourceStates.map(r=>r.label+' '+r.state).join(' · ')));
+}
 async function ensureLessons(){
  if(lessons)return;
- const [samples,instructions]=await Promise.all([import('./learn-samples.js'),import('./learn-instructions.js')]);
+ const [samples,instructions]=await loadResource('lessons');
  lessons=samples;
  activityInstruction=instructions.activityInstruction;
 }
@@ -37,7 +68,7 @@ async function ensureEditor(){
  if(editor)return;
  if(!editorLoad){
   $('welcome-message').textContent='Opening editor…';
-  editorLoad=import('./monaco-source.js').then(module=>{
+  editorLoad=loadResource('editor').then(module=>{
    monaco=module.monaco;
    const {sourceEditorOptions}=module;
    editor=monaco.editor.create($('editor'),{...sourceEditorOptions,model:null,fontSize:font,wordWrap,ariaLabel:'Source code editor',theme:theme==='dark'?'vs-dark':'vs'});
@@ -100,7 +131,7 @@ function syncExpandPreview(){const b=$('preview-expand');b.textContent=expandedP
 $('preview-expand').onclick=()=>{if(expandedPreview){const old=expandedPreview;expandedPreview=null;({view,sidebar,bottom}=old)}else{expandedPreview={view,sidebar,bottom};view='preview';sidebar=false;bottom=false}syncExpandPreview();applyLayout()};
 const preview=createPreview($('preview-host'),(kind,message,location=null,page=null)=>{if(runtimeLogs.length<LOG_LIMIT)runtimeLogs.push({kind,message,location,page});if(kind==='error'){runtimeError=true;previewState='error';$('preview-status').textContent='Runtime error — see Console';panel='console';bottom=true;applyLayout()}else if(kind==='ready'){inspectReady=true;syncInspector()}if(kind==='ready'&&!runtimeError){previewState='ready';$('preview-status').textContent='Preview running · press Run to refresh'}else if(kind==='warn'&&(message.startsWith('No ready signal')||message.startsWith('Missing or unsupported local page')))$('preview-status').textContent=message;if(panel==='console'||panel==='inspector'&&kind==='ready')renderPanel()},({route,canBack,canForward})=>{previewRoute=route;applyDevice();$('preview-path').textContent=route?route.path+(route.fragment?'#'+route.fragment:''):'No page running';$('preview-path').title=$('preview-path').textContent;$('preview-back').disabled=!canBack;$('preview-forward').disabled=!canForward;$('preview-home').disabled=!route;inspectReady=false;syncInspector();if(route){runtimeError=false;previewState='starting';$('preview-status').textContent='Starting '+route.path+'…'}},(info,enabled)=>{inspection=info;inspectEnabled=enabled;syncInspector();if(panel==='inspector')renderPanel()});
 let runGeneration=0;
-async function runPreview(page=previewRoute?.path||'index.html'){const generation=++runGeneration;runtimeLogs=[];runtimeError=false;previewState='starting';if(view==='code')setView('split');$('preview-status').textContent='Starting preview…';try{const source=allSource();runSource=source;if(!Object.hasOwn(source,page))page='index.html';const media=Object.fromEntries(assets),runtime=usesPhaser(source)?await loadManagedPhaser():null;if(generation!==runGeneration)return;preview.run(source,page,media,runtime);note('Started '+page+' preview.')}catch(e){if(generation!==runGeneration)return;preview.stop();runtimeError=true;previewState='error';runtimeLogs.push({kind:'error',message:e.message});$('preview-status').textContent=e.message;panel='console';bottom=true;applyLayout()}renderPanel()}
+async function runPreview(page=previewRoute?.path||'index.html'){const generation=++runGeneration;runtimeLogs=[];runtimeError=false;previewState='starting';if(view==='code')setView('split');$('preview-status').textContent='Starting preview…';try{const source=allSource();runSource=source;if(!Object.hasOwn(source,page))page='index.html';const media=Object.fromEntries(assets),runtime=usesPhaser(source)?await loadResource('phaser'):null;if(generation!==runGeneration)return;preview.run(source,page,media,runtime);note('Started '+page+' preview.')}catch(e){if(generation!==runGeneration)return;preview.stop();runtimeError=true;previewState='error';runtimeLogs.push({kind:'error',message:e.message});$('preview-status').textContent=e.message;panel='console';bottom=true;applyLayout()}renderPanel()}
 function stopPreview(){runGeneration++;preview.stop();previewState='stopped';$('preview-status').textContent='Preview stopped. Press Run to restart.';$('preview-host').append(text('p','Preview stopped.'));note('Stopped website preview.');if(panel==='console')renderPanel()}
 
 function persistLayout(){try{localStorage.setItem('ced.wspro.layout.v1',JSON.stringify({theme,view:expandedPreview?.view??view,sidebar:expandedPreview?.sidebar??sidebar,bottom:expandedPreview?.bottom??bottom,font,draftEnabled,deviceMode,customWidth,previewZoom,wordWrap,showWelcome:showWelcomeOnStartup}))}catch{}}
@@ -117,7 +148,7 @@ function updateDirty(){dirty=contentSignature(captureProject())!==baseline;$('pr
 function updateCursor(){const p=editor.getPosition();$('cursor-status').textContent=p?'Ln '+p.lineNumber+', Col '+p.column:'Ln —, Col —';$('language-status').textContent=active?languageFor(active).toUpperCase():'No file'}
 function createModel(name,code){const uri=monaco.Uri.from({scheme:'file',path:'/workbench-'+epoch+'/'+name});const m=monaco.editor.createModel(code,'plaintext',uri);models.set(name,m);m.onDidChangeContent(()=>{updateDirty();renderTabs();if(activity==='search')renderSearchResults()});return m}
 function initModels(){for(const [name,code] of Object.entries(BLANK_SOURCE))createModel(name,code)}
-function showFile(name,line,column){hideWelcome();if(assets.has(name)){selected=name;renderSidebar();openAsset(name);return}if(!models.has(name))return;selected=name;let p=name;while(p.includes('/')){p=p.slice(0,p.lastIndexOf('/'));expanded.add(p)}if(active&&active!==name)views.set(active,editor.saveViewState());if(!tabs.includes(name))tabs.push(name);if(active!==name||editor.getModel()!==models.get(name)){active=name;activateLanguage(name,models.get(name));editor.setModel(models.get(name));editor.updateOptions({readOnly:usesPhaser(allSource())&&[PHASER_PATH,PHASER_LICENSE_PATH].includes(name)});if(views.has(name))editor.restoreViewState(views.get(name))}$('editor').hidden=false;$('empty-editor').hidden=true;renderTabs();if(activity==='explorer')renderSidebar();$('breadcrumb').textContent=projectLabel()+' / '+name;updateCursor();if(line){if(view==='preview')setView('split');editor.setPosition({lineNumber:line,column:column||1});editor.revealLineInCenter(line);editor.focus()}}
+function showFile(name,line,column){hideWelcome();if(assets.has(name)){selected=name;renderSidebar();openAsset(name);return}if(!models.has(name))return;selected=name;let p=name;while(p.includes('/')){p=p.slice(0,p.lastIndexOf('/'));expanded.add(p)}if(active&&active!==name)views.set(active,editor.saveViewState());if(!tabs.includes(name))tabs.push(name);if(active!==name||editor.getModel()!==models.get(name)){active=name;activateLanguage(name,models.get(name));editor.setModel(models.get(name));editor.updateOptions({readOnly:usesPhaser(allSource())&&[PHASER_PATH,PHASER_LICENSE_PATH].includes(name)});if(views.has(name))editor.restoreViewState(views.get(name))}$('editor').hidden=false;$('empty-editor').hidden=true;renderTabs();if(activity==='explorer')renderSidebar();$('breadcrumb').textContent=projectLabel()+' / '+name;updateCursor();if(panel==='output'||panel==='problems')renderPanel();if(line){if(view==='preview')setView('split');editor.setPosition({lineNumber:line,column:column||1});editor.revealLineInCenter(line);editor.focus()}}
 function closeTab(name){if(!tabs.includes(name))return;const i=tabs.indexOf(name);tabs.splice(i,1);if(active===name){views.set(name,editor.saveViewState());const next=tabs[Math.min(i,tabs.length-1)];if(next)showFile(next);else{editor.setModel(null);active=null;$('editor').hidden=true;$('empty-editor').hidden=false;$('breadcrumb').textContent=projectLabel();updateCursor()}}renderTabs();if(activity==='explorer')renderSidebar()}
 function focusReplacement(selector,key,value,index=0){const matches=[...document.querySelectorAll(selector)].filter(e=>e.dataset[key]===value);(matches[Math.min(index,matches.length-1)]||document.querySelector('[data-activity=explorer]'))?.focus()}
 function renderTabs(){const bar=$('tabs');bar.replaceChildren(...tabs.map(name=>{const wrap=document.createElement('div');wrap.className='tab'+(active===name?' active':'');const b=button(name+(models.get(name).getValue()!==savedText.get(name)?' •':''),e=>{showFile(name);if(e.detail===0)focusReplacement('#tabs [data-tab]','tab',name)},'tab-open');b.dataset.tab=name;b.setAttribute('aria-current',String(active===name));const x=button('×',e=>{closeTab(name);if(e.detail===0){if(active)focusReplacement('#tabs [data-tab]','tab',active);else document.querySelector('[data-activity=explorer]')?.focus()}},'tab-close');x.setAttribute('aria-label','Close '+name);wrap.append(b,x);return wrap}))}
@@ -183,7 +214,7 @@ function setActivity(name){hideWelcome();if(activity===name&&sidebar){sidebar=fa
 function setView(v){hideWelcome();if(expandedPreview){({sidebar,bottom}=expandedPreview);expandedPreview=null;syncExpandPreview()}view=v;applyLayout()}
 function syncWordWrap(){const b=$('word-wrap-toggle');b.textContent='Word wrap: '+(wordWrap==='on'?'On':'Off');b.setAttribute('aria-pressed',String(wordWrap==='on'))}
 function applyLayout(){syncWordWrap();wb.dataset.view=view;wb.classList.toggle('sidebar-hidden',!sidebar);wb.classList.toggle('bottom-hidden',!bottom);document.documentElement.dataset.theme=theme;monaco?.editor.setTheme(theme==='dark'?'vs-dark':'vs');for(const b of document.querySelectorAll('[data-activity]'))b.setAttribute('aria-pressed',String(sidebar&&b.dataset.activity===activity));for(const b of document.querySelectorAll('.view-buttons button'))b.setAttribute('aria-pressed',String(b.dataset.command===view));requestAnimationFrame(()=>{editor?.layout();updateDimensions()});persistLayout()}
-function renderPanel(){if(!editor)return;const markers=monaco.editor.getModelMarkers({}).filter(m=>[...models.values()].some(x=>x.uri.toString()===m.resource.toString()));const count=markers.length+projectChecks.issues.length;$('problem-count').textContent=count;$('diagnostic-status').textContent='Problems: '+count;for(const b of document.querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',String(b.dataset.panel===panel));const host=$('panel-content');host.replaceChildren();if(panel==='problems'){renderProblems(host,markers)}else if(panel==='output'){for(const line of output.slice(-30))host.append(text('p',line))}else if(panel==='inspector'){renderInspector(host)}else{renderConsole(host)}$('console-tools').hidden=panel!=='console';$('diagnostics-tools').hidden=panel!=='problems'}
+function renderPanel(){if(!editor)return;const markers=monaco.editor.getModelMarkers({}).filter(m=>[...models.values()].some(x=>x.uri.toString()===m.resource.toString()));const count=markers.length+projectChecks.issues.length;$('problem-count').textContent=count;$('diagnostic-status').textContent='Problems: '+count;for(const b of document.querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',String(b.dataset.panel===panel));const host=$('panel-content');host.replaceChildren();if(panel==='problems'){renderProblems(host,markers)}else if(panel==='output'){renderResources(host);for(const line of output.slice(-30))host.append(text('p',line))}else if(panel==='inspector'){renderInspector(host)}else{renderConsole(host)}$('console-tools').hidden=panel!=='console';$('diagnostics-tools').hidden=panel!=='problems'}
 
 
 function renderProblems(host,markers){
@@ -246,7 +277,11 @@ async function loadProject(raw,id,rev){
  await ensureEditor();
  // Prepare every model before touching the active workspace.
  try{for(const n of data.entries.filter(x=>x.kind==='file'&&!x.asset)){const m=monaco.editor.createModel(n.text,'plaintext',monaco.Uri.from({scheme:'file',path:'/workbench-'+nextEpoch+'/'+n.path}));newModels.set(n.path,m)}}catch(e){for(const m of newModels.values())m.dispose();throw e}
- const l=data.learning;learnId=l?.lesson??null;learnSolution=l?.solution??false;const keys=l?learningSteps(l.lesson,l.solution):[];learnStep=l?keys.indexOf(l.step):0;learnCompleted=new Set(l?l.checked.map(k=>keys.indexOf(k)):[]);learnTargets=l?{...l.targets}:{};rotateDraft();stopPreview();runtimeLogs=[];runSource={};editor.setModel(null);for(const m of models.values())m.dispose();models.clear();assets.clear();for(const n of data.entries)if(n.asset)assets.set(n.path,n.asset);views.clear();epoch=nextEpoch;tree=nextTree;name=data.name;projectId=id;revision=rev;savedText=new Map(data.entries.filter(n=>n.kind==='file').map(n=>[n.path,n.text]));baseline=contentSignature(data);
+ const l=data.learning;learnId=l?.lesson??null;learnSolution=l?.solution??false;const keys=l?learningSteps(l.lesson,l.solution):[];learnStep=l?keys.indexOf(l.step):0;learnCompleted=new Set(l?l.checked.map(k=>keys.indexOf(k)):[]);learnTargets=l?{...l.targets}:{};rotateDraft();stopPreview();runtimeLogs=[];runSource={};
+ // Discard the prior project's checks before rendering the replacement.
+ clearTimeout(diagnosticTimer);diagnosticTimer=null;
+ projectChecks={issues:[],truncated:false,htmlFiles:0};
+ editor.setModel(null);for(const m of models.values())m.dispose();models.clear();assets.clear();for(const n of data.entries)if(n.asset)assets.set(n.path,n.asset);views.clear();epoch=nextEpoch;tree=nextTree;name=data.name;projectId=id;revision=rev;savedText=new Map(data.entries.filter(n=>n.kind==='file').map(n=>[n.path,n.text]));baseline=contentSignature(data);
  for(const [path,m] of newModels){models.set(path,m);m.onDidChangeContent(()=>{updateDirty();renderTabs();if(activity==='search')renderSearchResults()})}
  tabs=[...data.workspace.tabs];active=null;expanded=new Set(data.workspace.expanded);selected=data.workspace.selected;
  if(data.workspace.active){showFile(data.workspace.active);if(data.workspace.cursor)editor.setPosition(editor.getModel().validatePosition(data.workspace.cursor));selected=data.workspace.selected}else setNoActive();
@@ -271,7 +306,7 @@ $('saved-dialog').addEventListener('keydown',e=>cycleDialog(e,$('saved-dialog'),
 $('saved-dialog').addEventListener('close',()=>{const target=savedReturnFocus;savedReturnFocus=null;if(target?.isConnected&&target.getClientRects().length)target.focus({preventScroll:true});else document.querySelector('.menubar details:first-child summary')?.focus({preventScroll:true})});
 async function importFile(file){if(busy||!file)return;busy=true;clearProjectMessage();try{if(file.size>MAX_BACKUP)throw Error('Project backup exceeds 8 MB.');const raw=JSON.parse(await file.text()),legacyImages=raw?.projectId==='web-blank'&&raw?.assets&&Object.keys(raw.assets).length>0;const data=await verifyProjectImages(importProject(raw));if(!canDiscard())return;await loadProject(data,null,null);baseline='';updateDirty();note('Imported project as unsaved copy. Run only trusted source.');$('project-message').textContent='Imported as unsaved copy. Save As or download a backup. No imported code has run.'+(legacyImages?' Library PNGs and a credit note were preserved. Use relative image paths; replace regular Studio assetURL(path) calls with ordinary relative paths when needed. Link CSS and JS in HTML.':'')}catch(e){projectError(e)}finally{busy=false;$('import-file').value=''}}
 $('import-file').onchange=e=>importFile(e.target.files[0]);
-async function downloadWebsiteZip(){try{const project=captureProject(),source=Object.fromEntries(project.entries.filter(n=>n.kind==='file'&&!n.asset).map(n=>[n.path,n.text])),filename=safeFilename(),runtime=usesPhaser(source)?await loadManagedPhaser():null;const bytes=exportZip(project,runtime),url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'})),a=document.createElement('a');a.href=url;a.download=filename+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note('Downloaded standard website ZIP.');$('project-message').textContent='Website ZIP download requested. Check Downloads. ZIP is for website files; JSON backup retains workspace and learning progress.'}catch(e){projectError(e)}}
+async function downloadWebsiteZip(){try{const project=captureProject(),source=Object.fromEntries(project.entries.filter(n=>n.kind==='file'&&!n.asset).map(n=>[n.path,n.text])),filename=safeFilename(),runtime=usesPhaser(source)?await loadResource('phaser'):null;const bytes=exportZip(project,runtime),url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'})),a=document.createElement('a');a.href=url;a.download=filename+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note('Downloaded standard website ZIP.');$('project-message').textContent='Website ZIP download requested. Check Downloads. ZIP is for website files; JSON backup retains workspace and learning progress.'}catch(e){projectError(e)}}
 async function importWebsiteZip(file){if(busy||!file)return;busy=true;clearProjectMessage();try{if(file.size>ZIP_LIMIT)throw Error('ZIP archive exceeds 8 MB.');const data=await verifyProjectImages(await importZip(await file.arrayBuffer(),file.name.replace(/\.zip$/i,'').slice(0,80)||'Imported website'));if(!canDiscard())return;await loadProject(data,null,null);baseline='';updateDirty();note('Imported website ZIP as unsaved copy. No code has run.');$('project-message').textContent='ZIP imported as unsaved copy. Save As to keep it. No code has run.'}catch(e){projectError(e)}finally{busy=false;$('zip-file').value=''}}
 $('zip-file').onchange=e=>importWebsiteZip(e.target.files[0]);
 async function importHtmlFile(file){if(busy||!file)return;busy=true;clearProjectMessage();try{if(file.size>HTML_IMPORT_BYTES)throw Error('HTML file exceeds 1 MB. Keep the original standalone file.');const project=importHtmlArtifact(file.name,new Uint8Array(await file.arrayBuffer()));if(!canDiscard())return;await loadProject(project,null,null);baseline='';updateDirty();note('Imported standalone HTML as unsaved copy. Run only trusted source.');$('project-message').textContent='HTML imported as unsaved copy. Original HTML preserved as index.html; no code has run. Keep your original source backup. Separate files and external dependencies are not imported.'}catch(e){projectError(e)}finally{busy=false;$('html-file').value=''}}
