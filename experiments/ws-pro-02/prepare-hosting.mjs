@@ -7,7 +7,6 @@ const phaser=await readFile('../../studio/libs/phaser.min.js');
 if(phaser.length!==1196122||createHash('sha256').update(phaser).digest('hex')!=='e92ddef111ba42e92d316979c732311757093688ea1810591cb7aa2858eba7a7')throw Error('Pinned Phaser runtime mismatch');
 await mkdir('dist/managed-runtime',{recursive:true});await writeFile('dist/managed-runtime/phaser.min.js',phaser);
 await copyFile('../../studio/libs/Phaser-LICENSE.txt','dist/managed-runtime/Phaser-LICENSE.txt');
-await copyFile('data-worker.js','dist/museum-sqlite/data-worker.js');
 execFileSync('python3',['flask-lab/package_lab.py'],{stdio:'inherit'});
 const original=await readFile('dist/workbench.html','utf8');
 if(!original.includes('id="workbench"')||!original.includes('id="preview-host"'))throw Error('Workbench build missing');
@@ -33,3 +32,5 @@ await mkdir('dist/museum-sqlite',{recursive:true});
 for(const asset of ['LICENSE','sql-wasm.js','sql-wasm.wasm','starter.sql','poll-worker.js'])await copyFile('museum-sqlite/'+asset,'dist/museum-sqlite/'+asset);
 
 execFileSync('python3',['package_compiler.py'],{stdio:'inherit'});
+
+await copyFile('data-worker.js','dist/museum-sqlite/data-worker.js');

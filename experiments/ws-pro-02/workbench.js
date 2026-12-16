@@ -380,7 +380,7 @@ function download(){if(assets.size){projectError(Error('Source JSON is text-only
 function reset(){if(busy||!canDiscard())return;loadProject(fromSourceMap(sample,'School Club'),null,null);note('Sample reset.')}
 function downloadBackup(){try{const data=validateProject(captureProject());const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=safeFilename()+'.cedwebpro.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note('Project backup download requested: '+a.download+'. Check Downloads and keep it in an approved location.');$('project-message').textContent='JSON backup requested. Check Downloads for '+a.download+'.'}catch(e){projectError(e)}}
 function safeFilename(){return name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'website'}
-function canDiscard(){return !dirty||confirm('Leave unsaved changes? Save or download a backup first. A completed recovery draft may remain.')}
+function canDiscard(){if(dataLab.hasDatabase())return confirm("Leave this project and discard the temporary database and any unsaved edits? Save the project and download .sqlite first to keep both.");return !dirty||confirm('Leave unsaved changes? Save or download a backup first. A completed recovery draft may remain.')}
 function projectError(e){const msg=e?.message||String(e);$('project-message').textContent=msg;$('project-dialog-error').textContent=msg;note('Project error: '+msg)}
 function clearProjectMessage(){$('project-message').textContent='';$('project-dialog-error').textContent=''}
 function loadProject(raw,id,rev){

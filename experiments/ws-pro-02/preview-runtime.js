@@ -130,7 +130,7 @@ function boot(files,token,resolve,page,fragment,assets,rewriteCss,rewriteSet,col
    if(type&& !['text/javascript','application/javascript'].includes(type)){send('warn','Unsupported script type: '+type);node.remove();continue}
    const src=node.getAttribute('src');
    if(src!==null){const name=resolve(src,files,page);if(name&&/\.(js)$/i.test(name))scripts.push({name,code:files[name],path:name});else send('warn','Missing or unsupported script: '+src)}
-   else scripts.push({name:'inline script',code:node.textContent});
+   else if(!node.hasAttribute('data-pro-files'))scripts.push({name:'inline script',code:node.textContent});
    node.remove();
   }
   // Inline styles resolve against the HTML page; linked CSS resolves against the stylesheet.

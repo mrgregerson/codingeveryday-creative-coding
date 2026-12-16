@@ -101,5 +101,5 @@ export function createDataLab({source,addFile,active,name}){
  };
  $('reset').onclick=()=>{if(replace()){resetProject();sync()}};
  resetProject();
- return {resetProject,sync,view};
+ return {resetProject,sync,view,hasDatabase:()=>!!bytes?.length};
 }
