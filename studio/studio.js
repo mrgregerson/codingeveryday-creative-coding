@@ -273,6 +273,14 @@ function browse(){
     b.onclick=()=>outline(p);
     return b;
   }));
+  const museum=document.createElement('button');
+  part(museum,'span','▤','category-icon').setAttribute('aria-hidden','true');
+  part(museum,'strong','SQLite');
+  part(museum,'small','Step 5 ↗');
+  part(museum,'span','Museum Picks','category-project');
+  part(museum,'span','Where did Robotics go? · Opens in a new tab','category-tool');
+  museum.onclick=()=>window.open('./museum-sqlite/lesson/','_blank','noopener');
+  $('learn-cards').append(museum);
   pickerView('What would you like to make?', 'Choose a category to see its levels. You can start at any level.',false);
   let active=project;
   if(isFree())try{active=profiles.find(p=>p.id===localStorage.getItem(lastKey));}catch{}

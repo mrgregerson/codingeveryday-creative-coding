@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where did Robotics go? · Web Studio Learn</title>
+<link rel="stylesheet" href="museum.css">
+<header><a href="../../">← Web Studio</a><span>Museum Picks &nbsp; / &nbsp; SQLite 05</span></header>
+<main>
+<p class="tag">Web Studio Learn · Practice copy</p>
+<h1>Where did Robotics go?</h1>
+<p>The museum has three exhibits. Only two received votes. Can you show every exhibit in the report?</p>
+<div class="grid">
+<section>
+<h2>1 &nbsp; Predict</h2>
+<div class="tables">
+<table><caption>exhibits</caption><thead><tr><th>id</th><th>name</th></tr></thead>
+<tbody><tr><td>1</td><td>Fossils</td></tr><tr><td>2</td><td>Space</td></tr><tr><td>3</td><td>Robotics</td></tr></tbody></table>
+<table><caption>votes</caption><thead><tr><th>id</th><th>exhibit_id</th></tr></thead>
+<tbody><tr><td>1</td><td>1</td></tr><tr><td>2</td><td>2</td></tr><tr><td>3</td><td>1</td></tr></tbody></table>
+</div>
+<fieldset><legend>How many rows will the starter return?</legend>
+<label><input type="radio" name="guess" value="2"> Two</label>
+<label><input type="radio" name="guess" value="3"> Three</label></fieldset>
+<p id="reason" role="status"></p>
+<h2>2 &nbsp; Fix the report</h2>
+<p>Return two columns in this order, exhibit <strong>name</strong> and vote <strong>total</strong>. Keep the zeroes. Any row order works.</p>
+<details><summary>Hint 1 · Start with all exhibits</summary>Use FROM exhibits LEFT JOIN votes ON votes.exhibit_id = exhibits.id. Group by the exhibit, not the vote.</details>
+<details><summary>Hint 2 · Count matched votes</summary>COUNT(*) counts a row even when no vote matched. COUNT(votes.id) skips the missing value.</details>
+<details><summary>See a worked example</summary><pre id="answer"></pre><button id="use" disabled>Use example</button></details>
+</section>
+<section>
+<div class="bar"><label for="sql"><strong>SQL editor</strong></label><button id="reset">Restore starter</button></div>
+<textarea id="sql" spellcheck="false" rows="8" autocapitalize="off">SELECT exhibit_id, COUNT(*) AS total
+FROM votes
+GROUP BY exhibit_id;</textarea>
+<div class="bar"><button class="primary" id="run">Run query</button><button id="stop" disabled>Stop</button></div>
+<p id="status" role="status">Run the starter to test your prediction.</p>
+<div class="scroll"><table id="output" aria-label="Last query result"></table></div>
+<h2>3 &nbsp; Test a new exhibit</h2>
+<p>Ocean has no votes. Add it to the practice data and run the same query. Can it show two zeroes?</p>
+<label><input id="ocean" type="checkbox"> Include Ocean (id 4)</label>
+<p class="note">Each run starts fresh. Changes stay in this tab. The museum kiosk and your Flask projects are untouched.</p>
+</section>
+</div>
+</main><script src="lesson.js"></script></html>

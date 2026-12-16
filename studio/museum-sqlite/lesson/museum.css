@@ -1,0 +1,38 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f5f4eb;color:#153438;font:1rem/1.5 system-ui,sans-serif}
+header,.bar{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap}
+header{background:#103939;color:#e3f4eb;padding:.9rem max(5vw,16px);font-size:.9rem}
+header a{color:white}
+a,summary{color:#07655b;font-weight:650}
+main{margin:auto;max-width:1120px;padding:clamp(12px,3vw,34px)}
+h1{font:700 clamp(2rem,4vw,3.2rem)/1.1 Georgia;margin:0 0 12px}
+h2{font-size:1.15rem;margin:0 0 10px}
+.tag{font-size:.82rem;font-weight:750;letter-spacing:.12em;color:#935016;text-transform:uppercase;margin:0 0 10px}
+.grid,.tables{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:16px}
+.tables{grid-template-columns:1fr 1fr;font-size:.9rem;gap:8px}
+section,details{background:white;border:1px solid #cbd7cc;border-radius:14px;padding:clamp(12px,2vw,22px)}
+details{margin:10px 0;padding:12px;overflow-wrap:anywhere}
+summary,button,label,input{cursor:pointer}
+button{border:1px solid #0a6659;background:white;color:#0a584e;border-radius:8px;font:inherit;font-weight:650;padding:.5rem .75rem}
+.primary{background:#06594f;color:white}
+button:disabled{opacity:.5;cursor:default}
+input{accent-color:#086458}
+:focus-visible{outline:3px solid #e67d19;outline-offset:2px}
+textarea,pre{display:block;width:100%;font:1rem/1.5 monospace;color:#e0f7eb;background:#102f34;border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;resize:vertical}
+fieldset{border:0;padding:0;margin:16px 0 6px}
+legend{font-weight:650;padding:0}
+label{margin-right:.7rem}
+.scroll{overflow:auto;max-height:18rem;margin-bottom:1rem}
+table{width:100%;border-collapse:collapse;text-align:left}
+td,th{padding:.3rem;border-bottom:1px solid #dbe5dd}
+caption{background:#e3f1e9;font-weight:700;padding:5px}
+#status{background:#edf5ed;padding:10px;border-left:4px solid #257768}
+.note{font-size:.9rem;color:#486465}
+.report{max-width:760px}
+ol{list-style:none;padding:0}
+li{margin:1.45rem 0;font-size:1.12rem}
+.track{background:#e6ede6;border-radius:8px;height:14px;margin-top:6px}
+.fill{height:100%;border-radius:inherit;background:#067568}
+li:nth-child(2) .fill{background:#c3661c}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:380px){.tables{grid-template-columns:1fr}}
