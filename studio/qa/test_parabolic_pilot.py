@@ -17,8 +17,10 @@ try:
         page.on('dialog', lambda dialog: dialog.accept())
         page.goto(f'http://127.0.0.1:{server.server_port}/')
         page.locator('#toggle-tutorials').click()
-        choose = page.locator('#projectSelect')
-        choose.select_option('parabolic-string-art')
+        def choose(key):
+            page.locator(f'[data-project="{key}"]').click()
+            page.locator('#start-guide').click()
+        choose('parabolic-string-art')
         preview = page.frame_locator('#framehost iframe')
         code = page.locator('#code')
         def tab(name):
@@ -57,6 +59,7 @@ try:
         assert preview.locator('[data-string]').first.get_attribute('x2') != before
         page.locator('#previous').click()
         expect(code).to_have_value(edited_js)
+        page.locator('#show-steps').click()
         page.locator('#nav button').nth(3).click()
         preview.locator('#lock').uncheck()
         marks(1,3)
@@ -88,9 +91,13 @@ try:
         page.locator('#file').set_input_files(backup)
         verify_reopen()
         for profile, count, definition in [('canvas',5,'STUDIO_PROJECT'),('phaser',12,'STUDIO_PHASER_PROJECT')]:
-            choose.select_option('endless-runner-' + profile)
+            page.locator('#browse-lessons').click()
+            choose('endless-runner-' + profile)
+            page.locator('#show-steps').click()
             expect(page.locator('#nav button')).to_have_count(count)
             for i in range(count):
+                if i:
+                    page.locator('#show-steps').click()
                 page.locator('#nav button').nth(i).click()
                 code.fill(page.evaluate(f'{definition}.lessons[{i}].complete["main.ts"]'))
                 page.locator('#run').click()
