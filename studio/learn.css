@@ -108,3 +108,13 @@
 
 #find-edit { color:#135680; border-color:#accbdc; background:#edf6ff; font-weight:650; padding:5px 10px }
 #find-edit:hover { background:#dbeeff }
+
+#finish-pro:not([hidden]){flex:none;margin:4px 8px 8px;background:#0b5b92;color:white}
+#pro-copy{box-sizing:border-box;width:min(495px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:1.15rem;border:1px solid #a8b7c8;border-radius:8px;color:#17304a;overflow-wrap:anywhere}
+#pro-copy::backdrop{background:rgb(16 41 62 / 42%)}
+#pro-copy h2{font-size:1.25rem}
+#pro-copy h3{margin:0;font-size:1rem}
+#pro-copy section{border-top:1px solid #d2e0eb;padding-top:.9rem;margin-top:1rem}
+#pro-copy p{font-size:.92rem;line-height:1.45;margin:.6rem 0}
+#copy-link{color:#075a91;font-weight:600}
+#copy-status:empty{display:none}

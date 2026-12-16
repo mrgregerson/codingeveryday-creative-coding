@@ -141,6 +141,7 @@ function museumGate(message){
  if(!isMuseum())return;
  const n=state.lesson,review=museumReview(),done=!!state.tested[n];
  $('tested').checked=done;
+ $('finish-pro').hidden=review||!done||n!==lessons.length-1;
  $('next').disabled=n===lessons.length-1||!done;
  $('museum-reset').hidden=n<8;
  $('next').textContent=n===9?(done?'Completed ✓':'Final test'):review?'Next step →':'Next lesson →';
@@ -302,6 +303,7 @@ function render(){const free=isFree();$('guided-content').hidden=free;$('current
 
   $('next').disabled=end;
   $('next').textContent='Next lesson →';
+  $('finish-pro').hidden=!end||isMuseum();
   $('previous').disabled=state.lesson===0;$('current-step').textContent='Guide · '+levelNumber(project,state.lesson)+'/'+lessons.length+' · '+l.title;renderEditor();persist(); 
   if(isMuseum()){
     $('find-edit').textContent='Find the edit in '+l.key;
@@ -344,6 +346,36 @@ $('download-project').onclick=()=>{try{const safe=normalize(state),data=JSON.str
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async()=>{const f=$('file').files[0];try{if(!f)return;if(f.size>4000000)throw Error('Choose a valid project JSON smaller than 4 MB.');const raw=JSON.parse(await f.text()),p=profiles.find(x=>x.id===raw?.projectId)||(raw?.version===1?profiles[1]:null);const next=p&&migrate(raw,p);if(!next)throw Error('This file is not a supported Web Studio project.');if(!canLeave())return;next.id=crypto.randomUUID();tutorialsOpen=p!==blankProfile;setProject(p,next,false,false);syncLayout();status('Imported '+state.name+'. Save locally to keep this copy.');}catch(e){status('Import failed: '+e.message);}finally{$('file').value='';}};
 $('export').onclick=()=>{if(isMuseum())return $('download-project').click();$('web-project-menu').open=false;$('share-online-option').hidden=location.origin!=='https://studio.codingeveryday.com';$('share-download-status').textContent='';$('share-options').showModal();};
+function offerProCopy(){
+ $('web-project-menu').open=false;
+ $('share-options').close();
+ $('copy-name').textContent=state.name;
+ $('copy-scope').textContent=isMuseum()?
+   (museumReview()?'This copies the earlier step you are viewing. Return to the latest step to take your current work. ':'')+
+   'Only code from this step is copied. Pro starts with Fossils 2, Space 1 and Robotics 0. Votes do not transfer.':
+   isJavaScript()?'Your HTML, CSS, JavaScript and supported images go with the copy.':
+   'Pro runs an editable JavaScript copy of your game. The original main.ts is included for reference. Keep editing TypeScript here.';
+ $('copy-status').textContent='';
+ if(location.hostname.endsWith('.codingeveryday-studio.pages.dev'))$('copy-link').href='https://experiment-ws-pro-continue-b.codingeveryday-web-studio-pro.pages.dev/';
+ $('pro-copy').showModal();
+}
+for(const id of ['continue-pro','finish-pro','share-pro'])$(id).onclick=offerProCopy;
+$('copy-close').onclick=()=>$('pro-copy').close();
+$('copy-save').onclick=()=>{
+ try{
+   const {name,files,active,assets}=normalize(state);
+   const copy={format:'ced-web-transfer',version:1,projectId:project.id,name,files,active,assets};
+   if(!isJavaScript()){
+     copy.javascript=compile().js;
+     if(copy.javascript.length>250000)throw Error('The compiled game exceeds the Pro file limit. Keep a regular backup.');
+   }
+   const data=JSON.stringify(copy);
+   if(new TextEncoder().encode(data).length>8000000)throw Error('Copy exceeds 8 MB. Keep a regular backup.');
+   const path=filename(name)+'.pro-copy.json';
+   download(path,data,'application/json');
+   $('copy-status').textContent='Look for '+path+' in Downloads.';
+ }catch(e){$('copy-status').textContent='Could not create a copy. '+e.message;}
+};
 $('close-share').onclick=()=>$('share-options').close();
 $('share-download').onclick=()=>{try{const p=compile();download(filename(state.name)+'.html',makePage(p),'text/html');$('share-download-status').textContent='HTML downloaded. Open it in your browser or send the file to someone else.';status('Exported independent HTML file'+(isPhaser()?' with Phaser 3.90.0 included':'')+'. Test it before publishing.');}catch(e){log(e.message);$('share-download-status').textContent='Export failed. '+e.message;status('Export failed. Fix compilation errors first.');}};
 $('auto').onchange=()=>{clearTimeout(timer);if($('auto').checked)timer=setTimeout(run,650);};
@@ -362,6 +394,7 @@ const resetVotes=document.createElement('button');resetVotes.type='button';reset
 resetVotes.onclick=()=>{museumPoll?.clear();runMuseum()};
 $('preview-note').after(rowsLabel,resetVotes);
 function setupProject(){
+  $('finish-pro').hidden=true;
   $('code').readOnly=false;
   checkLabel.style.display=checkNote.style.display=isMuseum()?'none':'';feedback.hidden=!isMuseum();
   checkLabel.parentElement.hidden=isMuseum();
