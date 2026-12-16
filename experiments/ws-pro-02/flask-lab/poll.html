@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flask Poll Builder · Web Studio Pro</title>
+<link rel="icon" href="../code-pro.svg"><link rel="stylesheet" href="builder.css">
+<script src="poll-project.js" defer></script><script src="builder.js" defer></script>
+</head><body>
+<header><a href="../" target="_blank" rel="noopener">CodingEveryday Web Studio Pro ↗︎</a><span>Python &nbsp; / &nbsp; Flask</span></header>
+<main>
+<div class="top"><div><h1>Poll builder</h1><p>Build a question, test the votes and take your Flask app with you.</p></div>
+<div class="actions"><button id="open">Open design</button><input hidden type="file" accept=".json" id="file"><button id="save">Download design</button></div></div>
+<p id="notice" role="status"></p>
+<div class="layout">
+<section class="editor"><h2>Design</h2>
+<form id="design">
+<label>Question<input required id="question" maxlength="96"></label>
+<fieldset><legend>Choices</legend><div id="options"></div><button type="button" id="add">+ Add a choice</button></fieldset>
+<label class="check"><input type="checkbox" id="keep">Keep votes on this device</label>
+<p id="storage">Temporary votes clear when you edit or stop.</p>
+<button class="run" id="run">Run poll</button>
+</form>
+<p>Use fictional examples. Your design file contains the question and choices. Reopen it here to keep building.</p>
+</section>
+<section class="view"><div class="bar"><h2>Preview</h2><button id="stop" disabled>■ Stop</button></div>
+<p id="result" role="status">Run loads Python and Flask on this device (about 13 MB).</p>
+<div id="preview"><div class="empty">Choose Run poll to try your first vote.</div></div>
+<details><summary>View Python · app.py</summary>
+<p>The design fills in the Python settings. To edit the full program, download app.py and run it locally with Flask 3.1.2 using <code>flask --app app run</code>. Use a separate folder for each project. With saving on, the app writes votes.json there.</p>
+<pre tabindex="0" id="source"></pre></details>
+<button id="python">Download app.py</button>
+</section>
+</div>
+<footer>One browser, one tally. Other devices keep their own totals. &nbsp; <a href="notices.txt" target="_blank" rel="noopener">Software notices</a></footer>
+</main></body></html>
