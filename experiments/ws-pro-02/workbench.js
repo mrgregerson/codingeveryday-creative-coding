@@ -107,6 +107,12 @@ async function openFlaskLesson(event){
   $(welcomeActive?'welcome-message':'project-message').textContent='Could not open the lesson. Reconnect and reload.';
  }finally{trigger.disabled=false}
 }
+function sqliteResultsLink(style){
+ const a=document.createElement('a');
+ a.href='./museum-sqlite/results/';a.target='_blank';a.rel='noopener';
+ a.className=style;a.textContent='Museum Picks · SQLite results ↗';
+ return a;
+}
 function pollBuilderLink(style){
  const a=document.createElement('a');
  a.href='./flask-lab/poll.html';a.target='_blank';a.rel='noopener';
@@ -116,7 +122,7 @@ function pollBuilderLink(style){
 function renderLearn(host){
  const lab=document.createElement('section');lab.className='flask-entry';
  lab.append(text('small','MINI LESSON · 5 MIN'),text('h3','Intro to Flask'),text('p','Try a Python web app. Predict what happens when a museum changes its ticket limit.'),button('Open Flask Lab',openFlaskLesson,'flask-open'));
- lab.append(pollBuilderLink('poll-link'));
+ lab.append(pollBuilderLink('poll-link'),sqliteResultsLink('poll-link'));
  host.append(lab);
 
  host.append(text('h3','SAMPLE PROJECTS'),text('p','Explore a working website, follow the guided activities and make it your own. Each sample opens as a new editable copy. Save your current work before switching.'));
@@ -384,7 +390,7 @@ function applyWelcomePreset(preset){if(busy)return;if(expandedPreview){expandedP
 function initWelcome(){
  const lab=button('Intro to Flask · Museum tickets · 5 min',openFlaskLesson,'welcome-link');
  lab.id='flask-launch';
- $('welcome-lessons').before(lab,pollBuilderLink('welcome-link poll-link'));
+ $('welcome-lessons').before(lab,pollBuilderLink('welcome-link poll-link'),sqliteResultsLink('welcome-link poll-link'));
  $('welcome-close').onclick=()=>hideWelcome(true);$('welcome-continue').onclick=()=>hideWelcome(true);$('welcome-startup').onchange=e=>setWelcomePreference(e.target.checked);
  $('welcome-templates-toggle').onclick=()=>{const h=$('welcome-templates');h.hidden=!h.hidden;$('welcome-templates-toggle').setAttribute('aria-expanded',String(!h.hidden))};
  for(const [id,label] of templates)$('welcome-templates').append(button(label,()=>openWelcomeTemplate(id,label)));

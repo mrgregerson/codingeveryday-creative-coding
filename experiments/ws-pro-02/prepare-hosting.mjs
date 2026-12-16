@@ -32,3 +32,9 @@ await mkdir("dist/museum-sqlite",{recursive:true});
 for (const asset of ["app.js","index.html","LICENSE","results.sql","sql-wasm.js","starter.sql","worker.js","sql-wasm.wasm"]) {
   await copyFile("museum-sqlite/"+asset, "dist/museum-sqlite/"+asset);
 }
+
+// WS-SQL-01B: keep the teaching prototype separate from the Pass A kiosk.
+await mkdir("dist/museum-sqlite/results",{recursive:true});
+for(const asset of ["index.html","museum.css","practice.js","results.js"]) {
+  await copyFile("museum-sqlite/results/"+asset,"dist/museum-sqlite/results/"+asset);
+}
