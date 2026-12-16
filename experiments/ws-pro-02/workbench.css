@@ -216,3 +216,10 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
 .attendance-guide details{border-top:1px solid var(--border);margin-top:8px;padding-top:6px}
 .attendance-guide summary{font-size:12px;cursor:pointer;white-space:normal;line-height:1.5;font-weight:600}
 #data-file:focus{outline:2px solid var(--focus);outline-offset:1px}
+
+.learn-directions ol{margin:6px 0;padding-left:19px;font-size:12px;line-height:1.45}
+.learn-directions li{margin:0 0 7px;padding-left:1px;overflow-wrap:anywhere}
+.learn-directions li::marker{font-weight:700;color:var(--focus)}
+.learn-directions .learn-actions button,.quick-guide .learn-actions button{font-size:12px;color:var(--text);border-color:var(--focus);max-width:100%;overflow-wrap:anywhere}
+.quick-guide .learn-actions{margin:5px 0}
+.learn-directions>p{color:var(--muted)}

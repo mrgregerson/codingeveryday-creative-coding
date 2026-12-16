@@ -256,6 +256,9 @@ function refreshLearnAfterAction(event,kind){
   control?.focus({preventScroll:true});control?.scrollIntoView({block:'nearest'});
  }
 }
+function emphasize(node,copy){
+ copy.split('*').forEach((part,i)=>node.append(i%2?text('strong',part):document.createTextNode(part)));
+}
 function renderLearn(host){
 
  host.append(text('h3','SAMPLE PROJECTS'),text('p','Explore a working website, follow the guided activities and make it your own. Each sample opens as a new editable copy. Save your current work before switching.'));
@@ -264,7 +267,12 @@ function renderLearn(host){
  const guide=document.createElement('section');guide.className='learn-guide';const steps=learnSolution&&lesson.solutionSteps?lesson.solutionSteps:lesson.steps;
  const header=document.createElement('header');header.className='learn-active-header';header.append(text('span','ACTIVE PROJECT'),text('h3',lesson.title+(learnSolution?' — Repaired':'')),text('p','Guided activities · '+learnCompleted.size+' of '+steps.length+' checked'));
  const progress=document.createElement('progress');progress.max=steps.length;progress.value=learnCompleted.size;progress.setAttribute('aria-label','Guided activities checked');header.append(progress);guide.append(header);if(learnSolution)guide.append(text('p','Compare the repaired code with your saved workshop copy.'));
- const step=steps[learnStep],stepKey=learningSteps(learnId,learnSolution)[learnStep],instruction=activityInstruction(learnId,learnSolution,stepKey);const activityHeading=text('h4',(learnStep+1)+'. '+step.title);activityHeading.tabIndex=-1;guide.append(activityHeading);const section=(label,value,key)=>{const group=document.createElement('div');group.className='learn-instruction';group.dataset.instruction=key;group.append(text('h5',label),text('p',value));guide.append(group)};section('Learning objective',instruction.objective,'objective');section('Predict',instruction.predict,'predict');section('Locate and do',instruction.task,'task');
+ const step=steps[learnStep],stepKey=learningSteps(learnId,learnSolution)[learnStep],instruction=activityInstruction(learnId,learnSolution,stepKey);const activityHeading=text('h4',(learnStep+1)+'. '+step.title);activityHeading.tabIndex=-1;guide.append(activityHeading);const section=(label,value,key)=>{const group=document.createElement('div');group.className='learn-instruction';group.dataset.instruction=key;group.append(text('h5',label),text('p',value));guide.append(group)};section('Learning objective',instruction.objective,'objective');section('Predict',instruction.predict,'predict');const directions=document.createElement('div');directions.className='learn-instruction learn-directions';directions.dataset.instruction='task';
+ const list=document.createElement('ol');
+ for(const line of instruction.task.split('\n')){
+   const li=document.createElement('li');emphasize(li,line);list.append(li);
+ }
+ directions.append(text('h5','Locate and do'),list);guide.append(directions);
  const checkpoint=constructionCheckpoint(learnId,learnSolution,stepKey);
  if(checkpoint){
   const block=document.createElement('section');block.className='learn-code-checkpoint';block.dataset.checkpoint=stepKey;
@@ -272,7 +280,7 @@ function renderLearn(host){
   const snippet=(label,value,kind)=>{const part=document.createElement('div');part.dataset.snippet=kind;part.append(text('h6',label));const pre=document.createElement('pre');pre.append(text('code',value));part.append(pre);return part};
   block.append(snippet(checkpoint.kind==='observe'?'Find':'Before',checkpoint.before,'before'));
   if(checkpoint.after)block.append(snippet(checkpoint.kind==='choice'?'Example choice':'After',checkpoint.after,'after'));
-  block.append(text('small','Reference only. Make your own edits in the source editor, then Run.'));
+  block.append(text('small','Use this example as a reference. Make edits in the middle editor, then click Run above Website Preview.'));
   guide.append(block);
  }
  section('Expected result',instruction.expect,'expect');
@@ -281,7 +289,17 @@ function renderLearn(host){
  const prev=button('Previous',event=>{if(busy)return;learnStep--;updateDirty();refreshLearnAfterAction(event,'navigate')});prev.disabled=learnStep===0;
  const next=button('Next',event=>{if(busy)return;learnStep++;updateDirty();refreshLearnAfterAction(event,'navigate')});next.disabled=learnStep>=steps.length-1;
  const mark=button(learnCompleted.has(learnStep)?'Uncheck step':'Mark step checked',event=>{if(busy)return;if(learnCompleted.has(learnStep))learnCompleted.delete(learnStep);else learnCompleted.add(learnStep);updateDirty();refreshLearnAfterAction(event,'mark')});mark.dataset.learnControl='mark';
- actions.append(open,button('Run website',()=>runPreview()));guide.append(actions);section('Reflect',instruction.reflect,'reflect');if(instruction.extend)section('Extend your learning',instruction.extend,'extend');const navigation=document.createElement('div');navigation.className='learn-actions learn-navigation';navigation.append(prev,next,mark);guide.append(navigation,text('small','Step checks are self-reported, not grades. Save to preserve your place and checked activities. JSON project backups and recovery include learning progress; website ZIP files contain source only.'));
+ actions.append(open);
+ const related={'explore-files':['style.css','js/club.js'],'change-question':['js/quiz.js'],'explore-exhibit':['pages/media.html'],'try-video':['js/media.js']};
+ for(const file of related[stepKey]||[]){
+   const key=Object.keys(learnTargets).find(k=>steps[learningSteps(learnId,learnSolution).indexOf(k)]?.file===file);
+   const current=tree.entries().find(n=>n.id===learnTargets[key])?.path||file;
+   if(models.has(current))actions.append(button('Open '+current,()=>{if(view==='preview')setView('split');showFile(current)}));
+ }
+ actions.append(button('Run website',()=>runPreview()));
+ directions.insertBefore(actions,list);
+ if(learnStep===0&&steps.length>1)directions.append(text('p','Scroll down in Learn to mark this step checked and click Next. The book icon on the left returns you to Learn.'));
+ section('Reflect',instruction.reflect,'reflect');if(instruction.extend)section('Extend your learning',instruction.extend,'extend');const navigation=document.createElement('div');navigation.className='learn-actions learn-navigation';navigation.append(prev,next,mark);guide.append(navigation,text('small','Mark your own progress. Save to keep your place. Project backups and recovery include checked steps. Website ZIPs keep the website files only.'));
  if(learnId!=='attendance'&&learnId!=='visitplan'&&learnId!=='museum'&&learnId!=='flaskpoll'&&(learnStep===steps.length-1||learnCompleted.size===steps.length)){const compare=document.createElement('div');compare.className='learn-comparison';const link=document.createElement('a');link.className='learn-comparison-link';link.href='./learn-completed.html?lesson='+encodeURIComponent(lesson.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View completed example ↗';compare.append(text('h4','Compare your work'),text('p','See one possible finished result, with its source and running preview. Opens in a new read-only tab; your project stays unchanged.'),link);guide.append(compare)}
 
  if(learnId==='attendance'){
@@ -316,31 +334,39 @@ function renderLearn(host){
    more.append(text('summary','Explore the files and save'),text('p','Open museum.json to find the goal. Open script.js to see how the page reads the goal and the CSV.'),files,
      text('p','Save As keeps the files in this browser. In Data, use Download .sqlite to keep a database copy. Restore opens that copy. Reset DB clears the temporary database.'));
    demo.append(challenge,more);host.prepend(demo);
- }else if(learnId==='visitplan'){
-   const demo=document.createElement('section');demo.className='learn-guide';
-   const actions=document.createElement('div');actions.className='learn-actions';
-   for(const path of ['main.ts','visit.ts','index.html'])actions.append(button(path,()=>showFile(path)));
-   demo.append(text('small','TYPESCRIPT · TWO FILES'),text('h3','Museum Visit Planner'),
-     text('p','main.ts imports planVisit from visit.ts. With 60 minutes, how many 15-minute stops fit?'),actions,
-     text('p','1. Change 60 to 90 in main.ts. Build and Run to see six stops.'),
-     text('p','2. Try a quoted number like "90". Click the type error in Problems to find the line. Remove the quotes and rebuild.'),
-     text('p','3. Change minutesPerStop in visit.ts. Rebuild from main.ts to test your plan.'),
-     text('small','Project backup keeps editable files. Built ZIP runs the website without a compiler.'));
+ }else if(learnId==='visitplan'||learnId==='museum'){
+   const demo=document.createElement('section');demo.className='learn-guide quick-guide';
+   const fileButton=(label,file)=>{
+     const b=button(label,()=>{if(view==='preview')setView('split');showFile(file)});
+     b.disabled=!models.has(file);return b;
+   };
+   function part(title,copy,...buttons){
+     const group=document.createElement('div');group.className='learn-instruction';
+     const p=document.createElement('p');emphasize(p,copy);
+     group.append(text('h5',title),p);
+     if(buttons.length){const row=document.createElement('div');row.className='learn-actions';row.append(...buttons);group.append(row)}
+     demo.append(group);
+   }
+   if(learnId==='visitplan'){
+     demo.append(text('h3','Museum Visit Planner'),text('p','How many 15-minute stops fit in one hour?'));
+     part('1. Find the starting plan','Above the page on the right, check that *Entry* says main.ts. Click *Build and Run* beside it. Look for *4 of 8 exhibits* in Website Preview.');
+     part('2. Give the group more time','Click *main.ts* below. In the middle editor change 60 on line 3 to 90. Click *Build and Run* again. Look for *6 of 8 exhibits*.',fileButton('main.ts','main.ts'));
+     part('3. Try a type error','Put quotes around 90 so it reads "90". Click *Build and Run*. Click the type error in *Problems* below the editor to jump to the line. Remove the quotes and build again.');
+     part('4. Change the length of a stop','Click *visit.ts* below. Change minutesPerStop from 15 to 30. Keep *Entry* set to main.ts and click *Build and Run*. With 90 minutes you now have 3 stops.',fileButton('visit.ts','visit.ts'),fileButton('index.html','index.html'));
+     demo.append(text('p','At the top left, File → Download project backup keeps editable TypeScript. Built ZIP beside Build and Run saves the finished website.'));
+   }else{
+     const copied=models.has('studio-poll.js'),codeFile=copied?'script.js':'report.js';
+     const sql=tree.entries().find(n=>n.id===learnTargets['read-results'])?.path;
+     demo.append(text('small',copied?'WEB STUDIO COPY':'QUICK DEMO · 1 MIN'),text('h3',copied?name:'Museum Picks'));
+     part('1. Try the poll',copied?'Click *Run* above Website Preview on the right. Your copy starts with three votes. Pick an exhibit in the dropdown and click *Vote*. Look for the new total below the form.':'In *Website Preview* on the right, open *Choose an exhibit*. Select *Robotics*, then click *Vote*. Scroll down inside the page. Robotics and Space each have one vote. Robotics comes first alphabetically.');
+     part('2. Change the sort order','Click *Show SQL* below. Find ORDER BY in the middle editor. '+(copied?'Switch DESC to ASC or ASC to DESC.':'Change DESC to ASC to list the smallest totals first.')+' Click *Run* above Website Preview. Check the order below the form.',fileButton('Show SQL',sql));
+     part('3. Keep a tally','Click *Download votes* below. Vote again, then click *Restore votes*. Choose the downloaded JSON file and confirm. Look for the earlier tally. *Reset votes* brings back the three starting votes.',
+       button('Download votes',()=>saveData(JSON.stringify(museumSession.snapshot()),'museum-votes.json')),button('Restore votes',restoreVotes),button('Reset votes',()=>{museumSession.clear();runPreview()}));
+     part('Explore the files','Click *Show form* for the dropdown in index.html. Click *Show code* to see how '+codeFile+' displays the results.',fileButton('Show form','index.html'),fileButton('Show code',codeFile));
+     demo.append(text('p',copied?'Use File → Save As… to keep a Pro copy. The SQLite connection is in studio-poll.js. Your lesson and notes stay in Web Studio.':'For the full build, open Web Studio → Learn → SQLite.'),text('small','Save votes separately from the project backup. Website ZIP shows the starting tally.'));
+   }
    host.prepend(demo);
- }else if(learnId==='museum'){
-   const demo=document.createElement('section');
-   demo.className='learn-guide';
-   const copied=models.has('studio-poll.js'),codeFile=copied?'script.js':'report.js';
-   demo.append(text('small',copied?'WEB STUDIO COPY':'QUICK DEMO · 1 MIN'),text('h3',copied?name:'Museum Picks'),
-     text('p',copied?'1. Press Run to try your project. A fresh database starts with three sample votes.':'1. Choose Robotics in Preview and press Vote. Watch it move above Space on a tie.'),
-     text('p',copied?'2. Try a different sort in report.sql, then Run. Save As keeps a separate copy in Pro.':'2. In report.sql, change DESC to ASC. Press Run to reverse the order.'),
-     text('p',copied?'Edit the page, style and script yourself. The SQLite connection is in studio-poll.js. Your lesson and notes stay in Web Studio.':'The form in index.html sends an exhibit ID. SQLite adds one vote. report.js puts the sorted rows in the results list.'));
-   const tools=document.createElement('div');tools.className='learn-actions';
-   tools.append(button('Show SQL',()=>{const file=tree.entries().find(n=>n.id===learnTargets['read-results']);if(file&&models.has(file.path))showFile(file.path)}),button('Show form',()=>models.has('index.html')&&showFile('index.html')),button('Show code',()=>models.has(codeFile)&&showFile(codeFile)),button('Download votes',()=>saveData(JSON.stringify(museumSession.snapshot()),'museum-votes.json')),button('Restore votes',restoreVotes),button('Reset votes',()=>{museumSession.clear();runPreview()}));
-   const more=text('p','For the full build, open Web Studio → Learn → SQLite.');
-   demo.append(tools,text('small','Sample votes last for this project session. Website ZIP shows the starting tally.'),more);
-   host.prepend(demo);
- }else host.prepend(guide);
+ } else host.prepend(guide);
  }
  for(const item of LEARN_SAMPLES){const card=document.createElement('section');card.className='learn-card';if(item.id===learnId){card.classList.add('learn-current');card.append(text('span',learnSolution?'ACTIVE — REPAIRED VERSION':'ACTIVE PROJECT'))}card.append(text('h3',item.title),text('small',item.level),text('p',item.description),text('p',item.focus.join(' · ')),button('Open '+item.title.slice(5),()=>openLearnSample(item.id),'learn-open'));if(item.hasSolution)card.append(button('Open repaired Debugging Workshop',()=>openLearnSample(item.id,true),'learn-open'));host.append(card)}
  host.append(button('Keyboard help',()=>commands.help()));
