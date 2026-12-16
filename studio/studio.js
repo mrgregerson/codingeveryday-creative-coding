@@ -276,10 +276,28 @@ function browse(){
   const museum=document.createElement('button');
   part(museum,'span','▤','category-icon').setAttribute('aria-hidden','true');
   part(museum,'strong','SQLite');
-  part(museum,'small','Step 5 ↗');
+  part(museum,'small','10 steps');
   part(museum,'span','Museum Picks','category-project');
-  part(museum,'span','Where did Robotics go? · Opens in a new tab','category-tool');
-  museum.onclick=()=>window.open('./museum-sqlite/lesson/','_blank','noopener');
+  part(museum,'span','Build a voting page · HTML, CSS, SQL and JS','category-tool');
+  museum.onclick=()=>{
+    picker.close();
+    const stage=document.createElement('dialog');
+    stage.style.cssText='padding:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0';
+    const frame=document.createElement('iframe');
+    frame.title='Museum Picks guided project';
+    frame.src='./museum-sqlite/build/';
+    frame.style.cssText='border:0;width:100%;height:100%;display:block';
+    stage.append(frame);
+    stage.oncancel=e=>e.preventDefault();
+    function exit(e){
+      if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data!=='museum-close')return;
+      window.removeEventListener('message',exit);
+      stage.close();stage.remove();browse();
+    }
+    window.addEventListener('message',exit);
+    document.body.append(stage);
+    stage.showModal();
+  };
   $('learn-cards').append(museum);
   pickerView('What would you like to make?', 'Choose a category to see its levels. You can start at any level.',false);
   let active=project;

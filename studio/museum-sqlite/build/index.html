@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Museum Picks · Web Studio Learn</title>
+<link rel="stylesheet" href="build.css">
+<header><strong>Web Studio &nbsp; / &nbsp; Museum Picks</strong><div><button id="save">Save draft</button> <button id="clear">Clear saved draft</button> <button id="close">Back to Studio</button></div></header>
+<main>
+<aside>
+<label for="step">BUILD THE POLL</label>
+<select id="step"></select>
+<progress id="progress" max="10"></progress>
+<h2 id="question"></h2>
+<p id="task"></p>
+<details id="example"><summary>See example</summary><pre id="snippet"></pre><button id="add"></button></details>
+<h3>Check your work</h3><p id="expect"></p>
+<div class="row"><button id="prev">Back</button><button id="next">Next step →</button></div>
+<details><summary>How does a vote get saved?</summary>
+<p>Studio supplies recordVote. It binds the selected exhibit ID to the question mark and runs this statement in a local SQLite worker.</p>
+<pre>INSERT INTO votes (exhibit_id)
+VALUES (?)</pre>
+<p>The worker reruns your SELECT. The helper returns those rows to your page. Votes last for this session only.</p>
+</details>
+<p class="small">Start fresh or try a <button id="before">starter for this step</button>. Save draft keeps code and your step on this browser. Votes reset on exit.</p>
+</aside>
+<section class="editor">
+<div class="row" id="tabs"></div>
+<textarea id="code" aria-label="Source code" spellcheck="false" autocapitalize="off"></textarea>
+<div class="row"><button class="primary" id="run">▶ Run project</button><button id="stop">Stop</button></div>
+<p role="status" id="status">Add the heading, then press Run project.</p>
+</section>
+<section class="output">
+<div class="row"><strong>Page preview</strong><button id="reset">Reset votes</button></div>
+<iframe title="Your museum page" id="page" sandbox="allow-scripts"></iframe>
+<div class="row"><strong>Query rows</strong><span id="count">3 seed votes</span></div>
+<table><thead><tr><th>Exhibit</th><th>Votes</th></tr></thead><tbody id="data"></tbody></table>
+<details><summary>View starter tables</summary><pre id="seed"></pre></details>
+</section>
+</main><script type="module" src="build.js"></script></html>

@@ -47,3 +47,7 @@ await mkdir("dist/museum-sqlite/lesson",{recursive:true});
 for(const asset of ["index.html","museum.css","practice.js","lesson.js"]) {
   await copyFile("museum-sqlite/lesson/"+asset,"dist/museum-sqlite/lesson/"+asset);
 }
+
+await mkdir('dist/museum-sqlite/build',{recursive:true});
+for(const asset of ['index.html','build.css','build.js','poll-host.js'])await copyFile('museum-sqlite/build/'+asset,'dist/museum-sqlite/build/'+asset);
+await copyFile('museum-sqlite/poll-worker.js','dist/museum-sqlite/poll-worker.js');
