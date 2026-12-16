@@ -47,7 +47,7 @@ const content={
     "vote": [
       "See how Flask receives a vote and updates the tally.",
       "Which count should change?",
-      "Look under *Website Preview* on the right. If the poll is blank, click *Run website* above. Wait for GET above the question.\nOpen the *Choice* dropdown, choose *Space* and click *Vote*. Look for POST above the question and Space · 1 below the form.\nClick *Open app.py* above. In the middle editor change only the question inside the quotes on line 6. Editing clears the votes.\nClick *Run website* again. Check the new question on the right and vote again.",
+      "Look under *Website Preview* on the right. If the poll is blank, click *Run website* above. Wait for GET above the question.\nOpen the *Choice* dropdown, choose *Space* and click *Vote*. Look for POST above the question and Space · 1 below the form.\nClick *Open app.py* above. In the middle editor change only the question inside the quotes on line 6. Keep both quotes. Editing clears the votes.\nClick *Run website* again. Check the new question on the right and vote again.",
       "GET loads the poll. POST submits your choice. Editing or stopping the poll clears the temporary totals.",
       "In app.py, use Edit → Find in file to find request.form.get. Which value comes from the dropdown?"
     ]
@@ -209,7 +209,7 @@ const content={
       "Use static diagnostics before executing a page.",
       "Which mistakes can be detected without running JavaScript?",
       "Click *Open index.html*. This sample has mistakes on purpose. Before running it, click *Problems* below the editor. If hidden, use *View → Toggle bottom panel*.\nClick *Check project*. Scroll through the messages. Click a file location to jump to the code.\nLook for a repeated ID, a missing stylesheet, image capitalization, missing alt text and a link with no destination.",
-      "Problems flags five issues in the page. You can investigate them before clicking Run.",
+      "Look for five HTML and file issues under Project check. The editor may also flag scoree in JavaScript. You will fix it in step 3.",
       "Which reported issues involve references between elements or files?"
     ],
     "repair-html": [
