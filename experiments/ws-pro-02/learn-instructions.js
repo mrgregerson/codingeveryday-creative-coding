@@ -1,6 +1,13 @@
 // Original instructional scaffolding, keyed to stable learning activity IDs.
 // These are prompts and observable outcomes, not automatic grading or answer keys.
 const content={
+ flaskpoll:{vote:[
+  'Choose Space in Preview and press Vote.',
+  'Which count should change?',
+  'Watch GET become POST. In app.py, change the question on line 6 or the choices on line 7 and press Run.',
+  'Flask reads the submitted choice and adds one vote. Editing or stopping clears the totals.',
+  'Find request.form.get in poll(). How does it read the selection?'
+ ]},
   "club": {
     "explore-files": [
       "Distinguish content, appearance and behavior in a website.",

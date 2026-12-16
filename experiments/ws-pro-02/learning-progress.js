@@ -1,6 +1,7 @@
 // Versioned, bounded learning context. No source execution or grading.
 export const LEARNING_VERSION=1;
 const catalog=Object.freeze({
+ flaskpoll:['vote'],
  club:['explore-files','run-navigate','change-site','extend-interaction','keep-work'],
  gallery:['view-gallery','device-sizes','box-model','import-image','design-change'],
  quiz:['predict-answer','event-handler','console','change-question','test-error'],

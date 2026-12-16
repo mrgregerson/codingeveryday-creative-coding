@@ -1,5 +1,5 @@
 // Project tree is independent of Monaco and of the browser storage layer.
-export const languageFor=path=>({html:'html',htm:'html',css:'css',js:'javascript',mjs:'javascript',ts:'typescript',json:'json',md:'markdown',txt:'plaintext',svg:'xml'}[path.split('.').pop().toLowerCase()]||'plaintext');
+export const languageFor=path=>({py:'python',html:'html',htm:'html',css:'css',js:'javascript',mjs:'javascript',ts:'typescript',json:'json',md:'markdown',txt:'plaintext',svg:'xml'}[path.split('.').pop().toLowerCase()]||'plaintext');
 export function validatePath(path){
  if(typeof path!=='string'||!path||path.length>240||path!==path.trim())throw Error('Enter a relative project path (maximum 240 characters).');
  const parts=path.split('/');

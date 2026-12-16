@@ -56,6 +56,6 @@ with ZipFile(out / 'flask.zip', 'w') as bundle:
             if not found:
                 raise ValueError('Missing package license')
 (out / 'notices.txt').write_text('\n\n'.join(notices))
-for name in ('app.py', 'tickets.py', 'worker.js'):
+for name in ('app.py', 'tickets.py', 'worker.js', 'poll-worker.js', 'poll-project.js'):
     shutil.copyfile(root / name, out / name)
 print('Staged the Flask lesson and verified all eight dependency archives.')
