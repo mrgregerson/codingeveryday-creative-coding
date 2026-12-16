@@ -184,3 +184,11 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
 
 #resource-status{position:fixed;z-index:30;bottom:36px;right:12px;max-width:min(420px,90vw);padding:9px 13px;border:1px solid var(--border);border-left:4px solid var(--blue);border-radius:5px;background:var(--surface);color:var(--text);box-shadow:0 3px 12px #0003;pointer-events:none;font-size:13px}
 #resource-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+#python-tools,#python-output{padding:8px 12px;background:var(--surface);border-block:1px solid var(--border);color:var(--text);overflow:auto}
+#python-tools{max-height:36%;font-size:12px}
+.python-actions,#python-tools label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px}
+#python-run{background:#17643c;color:white;border-radius:4px;padding:5px 10px}
+#python-stop,#python-input{border:1px solid var(--border);border-radius:4px;padding:4px 8px}
+#python-input{flex:1;min-width:80px}
+#python-output{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;flex:0 1 22%;min-height:44px;font:13px/1.45 monospace}
