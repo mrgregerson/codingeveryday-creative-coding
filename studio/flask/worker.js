@@ -30,12 +30,28 @@ def visit(payload):
     text = unescape(response.get_data(as_text=True)) if response.status_code == 200 else ""
     return json.dumps(dict(status=response.status, text=text))
 `);
-  return py.globals.get('visit');
+  const greeting = py.globals.get('visit');
+  let activeMask;
+  return data => {
+    if (!Object.hasOwn(data,'poll')) return greeting(JSON.stringify(data));
+    if (!self.MuseumPoll) importScripts('../poll.js');
+    if (data.reset || activeMask !== data.poll) {
+      // program() accepts only an integer 0..15. Editor text never reaches Python.
+      py.runPython(MuseumPoll.program(data.poll));
+      activeMask = data.poll;
+    }
+    py.globals.set('selection',data.vote ?? '');
+    return py.runPython(`
+client = app.test_client()
+response = client.get("/") if not selection else client.post("/", data={"exhibit":selection})
+json.dumps(dict(status=response.status, text=response.get_data(as_text=True)))
+`);
+  };
 }
 onmessage = async ({data}) => {
   try {
     const visit = await (ready ??= load());
-    postMessage(JSON.parse(visit(JSON.stringify(data))));
+    postMessage(JSON.parse(visit(data)));
   } catch {
     postMessage({failed:true});
   }

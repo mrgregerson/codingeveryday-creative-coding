@@ -105,3 +105,22 @@
   #learn-picker .picker-top { position:sticky; top:-15px; z-index:1; background:white; box-shadow:0 -16px white }
   #learn-picker { scroll-padding-top:45px }
 }
+
+#flask-projects { display:flex; gap:6px; padding:4px; margin-bottom:12px; border-radius:10px; background:#edf3f8 }
+#flask-projects button { flex:1; border:0; color:#244967; background:transparent; font-weight:650; line-height:1.4; padding:8px }
+#flask-projects button:hover { background:#ddeaf7 }
+#flask-projects button[aria-pressed=true] { color:white; background:#135680 }
+#next-flask { display:block; width:100%; margin:12px auto; color:#10527a; background:#edf6ff; border-color:#9fbfd6 }
+.poll-preview { color:#163959; width:min(100%,450px); margin:auto; padding:clamp(4px,1vw,16px); overflow-wrap:anywhere }
+.poll-preview h2 { margin:0 0 18px; font-size:clamp(18px,2vw,25px); letter-spacing:-.03em }
+.poll-preview form,.poll-preview ul { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:0; list-style:none }
+.poll-preview label { display:grid; gap:5px; font-weight:650; font-size:13px; flex:1 }
+.poll-preview select,.poll-preview button { min-height:40px; border:1px solid #8ca9bd; padding:7px 12px; border-radius:7px; color:#163959; background:white; font:inherit }
+.poll-preview button { color:white; background:#086158; font-weight:650; border-color:#086158 }
+.poll-preview button:hover { background:#074f49 }
+.poll-preview li { flex:1; min-width:90px; padding:12px 8px; border-radius:8px; text-align:center; font-size:15px; font-weight:700; background:#e3f5f1; color:#086158 }
+.poll-preview li+li { background:#e5eeff; color:#174886 }
+.poll-preview p:last-child { font-size:13px; color:#435e74; line-height:1.5 }
+
+#find-edit { color:#135680; border-color:#accbdc; background:#edf6ff; font-weight:650; padding:5px 10px }
+#find-edit:hover { background:#dbeeff }

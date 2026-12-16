@@ -114,7 +114,7 @@ try:
         def restored():
             expect(code).to_have_value(source)
             expect(page.locator('#tested')).to_be_checked()
-            expect(page.locator('#progress')).to_have_text('Lesson 3 of 3')
+            expect(page.locator('#progress')).to_have_text('Level 3 of 7')
             expect(page.locator('#reflection')).to_have_value('The address chooses the function.')
             assert requests==loaded
         restored()
@@ -134,8 +134,12 @@ try:
         print('Local save, Continue, source ZIP and fresh-profile JSON including self-check passed.')
         for width,height in [(1366,768),(1024,768),(768,1024),(390,844),(320,640)]:
             page.set_viewport_size(dict(width=width,height=height))
+            # Wait for the responsive guide to switch modes before inspecting its footer.
+            page.wait_for_function("small => document.querySelector('.web-workspace').classList.contains('compact-guide') === small", arg=width<=1000)
             if width<=1000 and not page.is_visible('#tutorials'):
                 click('#current-step')
+            expect(page.locator('#next')).to_be_visible()
+            page.wait_for_function("() => document.querySelector('#next').getBoundingClientRect().bottom <= innerHeight+1")
             footer=page.locator('#next').bounding_box()
             print(width,footer)
             assert footer['y']+footer['height']<=height+1

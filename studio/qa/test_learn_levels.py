@@ -50,7 +50,7 @@ try:
         page.set_viewport_size(dict(width=1366, height=768))
         category('Flask').click()
         rows.last.press('Enter')
-        expect(page.locator('#progress')).to_have_text('Lesson 3 of 3')
+        expect(page.locator('#progress')).to_have_text('Level 3 of 7')
         original = code.input_value()
         assert '\n@app.get("/about")' in original and '# @app.get("/hello/<name>")' in original
         assert not downloads
@@ -78,7 +78,7 @@ try:
         expect(page.locator('#tested')).to_be_checked()
         click('#web-project-menu summary')
         page.select_option('#saved-project', label='Greet a visitor · Level 2 practice — Flask')
-        expect(page.locator('#progress')).to_have_text('Lesson 2 of 3')
+        expect(page.locator('#progress')).to_have_text('Level 2 of 7')
         assert '# @app.get("/about")' in code.input_value()
         assert not downloads
         print('Direct entry, keyboard, draft, self-check and separate practice copy passed.')
@@ -90,7 +90,7 @@ try:
                 click('#toggle-tutorials')
                 category(name).click()
                 rows.nth(i).click()
-                expect(page.locator('#progress')).to_have_text(f'Lesson {i+1} of {total}')
+                expect(page.locator('#progress')).to_have_text(f'Level {i+1} of 7' if name=='Flask' else f'Lesson {i+1} of {total}')
                 assert page.evaluate("""i => {
                     const p = [STUDIO_PROJECT,STUDIO_PHASER_PROJECT,STUDIO_PARABOLIC_PROJECT,GreetingLab.profile]
                         .find(p => p.id === localStorage.getItem('codingeveryday.web-studio.last-guide'));

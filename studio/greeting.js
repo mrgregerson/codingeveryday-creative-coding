@@ -78,16 +78,69 @@ def hello(name):
     el('route').disabled = false;
     el('route-state').textContent = '';
   }
-  function changed() {
+  function disablePoll(){
+    for(const el of document.querySelectorAll('.poll-preview select,.poll-preview button'))el.disabled=true;
+  }
+  let resetPoll=false;
+  function changed(poll=false) {
+    if(poll===true)resetPoll=true;
+    disablePoll();
     if (el('run').disabled) stop();
     el('route-state').textContent = 'Preview out of date. Choose Run.';
   }
-  function run(source) {
+  function showPoll(host,result,source,vote){
+    const page=document.createElement('section');
+    page.className='poll-preview';
+    const heading=document.createElement('h2');
+    const note=document.createElement('p');
+    if(!result.status.startsWith('200')){
+      heading.textContent='405 · Method not allowed';
+      note.textContent='The form sent POST. Add POST to the route, then choose Run to load the form again.';
+      page.append(heading,note);
+    } else {
+      // Rebuild only the known controls and text. Never inject a response into the Studio document.
+      const html=new DOMParser().parseFromString(result.text,'text/html');
+      heading.textContent=html.querySelector('h2').textContent;
+      const form=document.createElement('form'), label=document.createElement('label');
+      const choices=document.createElement('select'), submit=document.createElement('button');
+      label.textContent='Exhibit';
+      choices.name='exhibit';
+      for(const option of html.querySelectorAll('option'))choices.add(new Option(option.textContent));
+      if(vote)choices.value=vote;
+      label.append(choices);
+      submit.type='submit';
+      submit.textContent='Vote';
+      form.append(label,submit);
+      form.onsubmit=e=>{
+        e.preventDefault();
+        if(!submit.disabled)run(source,true,choices.value);
+      };
+      const reply=document.createElement('p');
+      reply.setAttribute('role','status');
+      reply.textContent=html.querySelector('p')?.textContent || 'Pick an exhibit and send your vote.';
+      const results=document.createElement('ul');
+      for(const item of html.querySelectorAll('li')){
+        const li=document.createElement('li');
+        li.textContent=item.textContent;
+        results.append(li);
+      }
+      note.textContent='Preview totals only. Stop or edit the code to clear them.';
+      page.append(heading,form,reply,results,note);
+      if(vote)requestAnimationFrame(()=>{if(submit.isConnected)submit.focus({preventScroll:true});});
+    }
+    host.replaceChildren(page);
+    host.scrollTop=0;
+  }
+  function run(source,poll=false,vote) {
     if (el('run').disabled) return;
     const status = el('route-state'), host = el('framehost');
     let data;
-    try { data = settings(source,el('route').value.trim()); }
+    try {
+      data = (poll ? MuseumPoll.settings : settings)(source,el('route').value.trim());
+      if(poll){data.reset=resetPoll; if(vote)data.vote=vote;}
+    }
     catch(e) { status.textContent = 'Preview unchanged. '+e.message; return; }
+    disablePoll();
     const token = ++revision;
     const fail = () => {
       if (token !== revision) return;
@@ -106,6 +159,10 @@ def hello(name):
         if (result.failed) return fail();
         clearTimeout(timeout);
         el('run').disabled = el('route').disabled = false;
+        if(poll){
+          status.textContent=(vote?'POST':'GET')+' / → '+result.status;
+          return showPoll(host,result,source,vote);
+        }
         const page = document.createElement('div');
         page.className='greeting-response';
         const title = document.createElement('h2');
@@ -120,6 +177,7 @@ def hello(name):
         status.textContent='GET '+data.path+' → '+result.status;
       };
       worker.postMessage(data);
+      resetPoll=false;
     } catch { fail(); }
   }
   return {profile,run,stop,changed,settings};
