@@ -28,7 +28,7 @@ try:
         rows = page.locator('#nav button')
         flask = '[data-project="flask-greeting"]'
         click('#toggle-tutorials')
-        expect(page.locator(flask)).to_contain_text('7 levels')
+        expect(page.locator(flask)).to_contain_text('8 levels')
         click(flask)
         click('#poll-levels')
         expect(rows.locator('.level-number')).to_have_text(['Level 4','Level 5','Level 6','Level 7'])
@@ -122,7 +122,7 @@ try:
             click(flask)
             click('#poll-levels')
             rows.nth(index).click()
-            expect(page.locator('#progress')).to_have_text(f'Level {index+4} of 7')
+            expect(page.locator('#progress')).to_have_text(f'Level {index+4} of 8')
             assert code.input_value()==page.evaluate('i=>MuseumPoll.profile.lessons[i].start',index)
         assert not errors,errors
         print('Four direct poll starters passed.')

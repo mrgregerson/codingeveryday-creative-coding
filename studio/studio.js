@@ -3,11 +3,24 @@
 const $=id=>document.getElementById(id), runtime=window.STUDIO_PHASER_RUNTIME, media=window.STUDIO_WEB_ASSETS;
 const blankProfile={id:'web-blank',title:'Untitled project',runtime:'web-javascript',entry:'script.js',html:'index.html',css:'style.css',files:['index.html','style.css','script.js'],lessons:[]};
 const blankFiles={'index.html':'<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>My website</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n\n  <script src="script.js"></script>\n</body>\n</html>','style.css':'','script.js':''};
-const profiles=[blankProfile,window.STUDIO_PROJECT,window.STUDIO_PHASER_PROJECT,window.STUDIO_PARABOLIC_PROJECT,GreetingLab.profile,MuseumPoll.profile];
+const savedPoll={
+  id:'flask-saved-poll',title:'Save a tally',runtime:'flask-guided',files:['app.py'],entry:'app.py',
+  lessons:[{
+    title:'Keep votes after Stop',editLine:4,
+    goal:'A variable lasts while the app runs. A file can keep totals for the next run.',
+    tasks:['Run the poll and vote once. Choose Stop, then Run. What happened to the vote?',
+      'On line 5, change KEEP_VOTES = False to KEEP_VOTES = True. Run and vote twice.',
+      'Stop and Run again. Look for your votes. Find the lines that read and write votes.json.'],
+    test:'Choose Run without voting. The count should stay the same. Clear saved votes when done on a shared device.',
+    hint:'Studio keeps the file’s counts in this browser for this project and design. A different question or list of choices has its own tally. Downloaded Python uses a local votes.json file.',
+  }]
+};
+const profiles=[blankProfile,window.STUDIO_PROJECT,window.STUDIO_PHASER_PROJECT,window.STUDIO_PARABOLIC_PROJECT,GreetingLab.profile,MuseumPoll.profile,savedPoll];
 const isFlask=(p=project)=>p.runtime==='flask-guided';
 const isPoll=(p=project)=>p===MuseumPoll.profile;
-const levelNumber=(p,i)=>i+1+(isPoll(p)?GreetingLab.profile.lessons.length:0);
-const flaskTotal=GreetingLab.profile.lessons.length+MuseumPoll.profile.lessons.length;
+const isSavedPoll=(p=project)=>p===savedPoll;
+const flaskTotal=GreetingLab.profile.lessons.length+MuseumPoll.profile.lessons.length+savedPoll.lessons.length;
+const levelNumber=(p,i)=>isSavedPoll(p)?flaskTotal:i+1+(isPoll(p)?GreetingLab.profile.lessons.length:0);
 const memory=new Map(),legacyKey='codingeveryday-studio-prototype-01',savedPrefix='codingeveryday.web-studio.v1.';
 let project=blankProfile,lessons=project.lessons,keys=project.files,projectId=project.id,storeKey='codingeveryday-studio-prototype-02:'+projectId,autoGuide=false;
 const isPhaser=()=>project.runtime==='phaser-typescript';
@@ -53,27 +66,54 @@ function setProject(p,next,resume=false,clean=true){
 function status(t){$('status').textContent=t;}
 function log(t){if(logs++>=100)return;const c=$('console');$('console-empty').hidden=true;c.textContent+=(c.textContent?'\n':'')+String(t).slice(0,1500);c.parentElement.scrollTop=c.parentElement.scrollHeight;}
 function clear(){logs=0;$('console').textContent='';$('console-empty').hidden=false;$('network-log').textContent='';}
-function stop(){GreetingLab.stop();setInspector(false);runGeneration++;clearTimeout(timer);clearTimeout(bootTimer);if(frame){frame.remove();frame=null;}runToken='';$('framehost').textContent='Preview stopped. Press Run to restart.';status('Preview stopped.');}
+let tally;
+async function prepareTally(){
+  if(tally)return true;
+  try{
+    await import('./flask/poll-project.js');
+    if(tally)return true;
+    const start=PollProject.source(PollProject.base,false),finish=PollProject.source(PollProject.base,true);
+    Object.assign(savedPoll.lessons[0],{start,finish,starter:{'app.py':start},complete:{'app.py':finish}});
+    tally=PollProject.preview({root:'flask/',host:$('framehost'),status:$('route-state'),scope:()=>state.id,
+      busy:loading=>{$('run').disabled=loading;}});
+    return true;
+  }catch{
+    const message='Could not load the saved poll. Check your connection and try again.';
+    if(picker.open)$('learn-intro').textContent=message;
+    else status(message);
+    return false;
+  }
+}
+function stop(){if(isSavedPoll())tally.stop();GreetingLab.stop();setInspector(false);runGeneration++;clearTimeout(timer);clearTimeout(bootTimer);if(frame){frame.remove();frame=null;}runToken='';$('framehost').textContent='Preview stopped. Press Run to restart.';status('Preview stopped.');}
 function gutter(){const c=$('code');$('gutter').textContent=Array.from({length:c.value.split('\n').length},(_,i)=>i+1).join('\n');$('gutter').scrollTop=c.scrollTop;const p=c.value.slice(0,c.selectionStart).split('\n');$('position').textContent=`Line ${p.length}, column ${p.at(-1).length+1}`;}
 function renderEditor(){ $('active-file').textContent=state.active; if($('code').value!==files()[state.active])$('code').value=files()[state.active];document.querySelectorAll('[data-file]').forEach(b=>{b.classList.toggle('active',b.dataset.file===state.active);b.setAttribute('aria-pressed',String(b.dataset.file===state.active));});gutter();}
 function diff(before,after){const a=before.split('\n'),b=after.split('\n'),dp=Array.from({length:a.length+1},()=>new Uint32Array(b.length+1));for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);let i=0,j=0,rows=[];while(i<a.length||j<b.length){if(i<a.length&&j<b.length&&a[i]===b[j])rows.push([' ',a[i++],j++]);else if(i<a.length&&(j===b.length||dp[i+1][j]>=dp[i][j+1]))rows.push(['−',a[i++],null]);else rows.push(['+',b[j++],null]);}const el=$('changes');el.replaceChildren(...rows.flatMap((r,k)=>{if(r[0]===' '&&!rows.slice(Math.max(0,k-2),k+3).some(x=>x[0]!==' '))return [];const span=document.createElement('span');span.textContent=r[0]+' '+r[1];span.className=r[0]==='+'?'added':r[0]==='−'?'removed':'context';return [span];}));}
 function renderReference(){if(isFree())return;const l=lessons[state.lesson];$('referenceFile').textContent=state.active;$('solution').textContent=l.complete[state.active];}
 function render(){const free=isFree();$('guided-content').hidden=free;$('current-step').hidden=free;if(free){$('progress').textContent='';renderEditor();return;}const l=lessons[state.lesson];$('progress').textContent=isFlask()?`Level ${levelNumber(project,state.lesson)} of ${flaskTotal}`:`Lesson ${state.lesson+1} of ${lessons.length}`;$('title').textContent=`${String(levelNumber(project,state.lesson)).padStart(2,'0')} ${l.title}`;$('goal').textContent=l.goal;$('tasks').replaceChildren(...l.tasks.map(t=>{const li=document.createElement('li');li.textContent=t;return li}));$('hint').textContent=l.hint;$('test').textContent=l.test;renderReference();diff(l.start,l.finish);$('reflection').value=state.notes[state.lesson]||'';$('tested').checked=!!state.tested[state.lesson];const end=state.lesson===lessons.length-1;
-  $('find-edit').hidden=!isPoll();
-  if(isPoll())$('find-edit').textContent='Find line '+(l.editLine+1)+' in app.py';
+  $('find-edit').hidden=!(isPoll()||isSavedPoll());
+  $('poll-handoff').hidden=!isSavedPoll();
+  if(isPoll()||isSavedPoll())$('find-edit').textContent='Find line '+(l.editLine+1)+' in app.py';
   $('next').disabled=end&&!isFlask();
   $('next').textContent=end&&isFlask()?'Finish ✓':'Next lesson →';
   $('previous').disabled=state.lesson===0;$('current-step').textContent='Guide · '+levelNumber(project,state.lesson)+'/'+(isFlask()?flaskTotal:lessons.length)+' · '+l.title;renderEditor();persist();}
 function select(i){if(i<0||i>=lessons.length||i===state.lesson)return;state.lesson=i;render();$('guided-content').scrollTop=0;
   $('guided-content').querySelectorAll('details').forEach(d=>d.open=false);
   $('title').focus({preventScroll:true});status('Lesson changed. Your project code is unchanged.');}
-function update(){if(isFlask())GreetingLab.changed(isPoll());files()[state.active]=$('code').value;gutter();const saved=persist();status(saved?'Tutorial progress saved in this browser.':'Unsaved changes — use Save locally to keep this project.');if(!isFlask()&&$('auto').checked){clearTimeout(timer);timer=setTimeout(run,650);}}
+function update(){if(isSavedPoll())tally.stop();if(isFlask())GreetingLab.changed(isPoll());files()[state.active]=$('code').value;gutter();const saved=persist();status(saved?'Tutorial progress saved in this browser.':'Unsaved changes — use Save locally to keep this project.');if(!isFlask()&&$('auto').checked){clearTimeout(timer);timer=setTimeout(run,650);}}
 function compile(){if(isFlask())throw Error("Use a project backup for Flask.");const f=files(),assets=media.normalize(state.assets);if(isJavaScript())return {html:f[project.html],css:f[project.css],js:f[project.entry],library:'',license:'',assets};if(!window.ts)throw Error('TypeScript compiler not loaded. Extract all files before opening index.html.');const source=ts.createSourceFile(project.entry,f[project.entry],ts.ScriptTarget.ES2020,true);if(ts.isExternalModule(source))throw Error('This prototype supports a single TypeScript script; import/export modules are not yet supported.');const r=ts.transpileModule(f[project.entry],{fileName:project.entry,compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.None},reportDiagnostics:true});const errors=(r.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error);if(errors.length){throw Error(errors.map(d=>{const loc=d.file&&d.start!==undefined?d.file.getLineAndCharacterOfPosition(d.start):null;return `${loc?'Line '+(loc.line+1)+': ':''}${ts.flattenDiagnosticMessageText(d.messageText,' ')}`}).join('\n'));}if(isPhaser()&&!runtime.source)throw Error('Load the approved Phaser library first.');return {html:f[project.html],css:f[project.css],js:r.outputText,library:isPhaser()?runtime.source:'',license:isPhaser()?runtime.license:'',assets};}
 // Payload is encoded as JSON with all literal '<' removed, preventing a user string from closing the trusted script tag.
 const json=v=>JSON.stringify(v).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
 function makePage(payload,token=null){const preview=token!==null;const csp=preview?`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">`:'';
 return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${csp}<title>Website preview</title>${Object.keys(payload.assets||{}).length?'<!-- Project library artwork: Kenney, CC0 1.0, https://kenney.nl/assets -->':''}</head><body><script>\n(()=>{const p=${json(payload)}, token=${json(token)};const send=(kind,message)=>{if(token!==null)parent.postMessage({studio:token,kind,message:String(message).slice(0,1500)},'*')};window.addEventListener('error',e=>send('error',e.message||'Runtime error'));window.addEventListener('unhandledrejection',e=>send('error',String(e.reason)));window.addEventListener('securitypolicyviolation',e=>{send('warn','Preview blocked '+e.violatedDirective+' ('+e.blockedURI+')');if(e.violatedDirective==='connect-src'||/^https?:/.test(e.blockedURI))send('network','Blocked '+e.violatedDirective+' ('+e.blockedURI+')');});if(token!==null){let inspecting=false;let outlined=null,previousOutline='';const clearOutline=()=>{if(outlined){outlined.style.outline=previousOutline;outlined=null;}};window.addEventListener('message',e=>{if(e.source!==parent||e.data?.studio!==token||e.data?.kind!=='inspect-mode')return;inspecting=e.data.enabled===true;clearOutline();});document.addEventListener('pointerover',e=>{if(!inspecting||!(e.target instanceof Element))return;clearOutline();outlined=e.target;previousOutline=outlined.style.outline;outlined.style.outline='2px solid #1688e5';},true);document.addEventListener('click',e=>{if(!inspecting||!(e.target instanceof Element))return;e.preventDefault();e.stopImmediatePropagation();const el=e.target,r=el.getBoundingClientRect();send('inspect',el.tagName.toLowerCase()+(el.id?'#'+el.id:'')+(el.getAttribute('class')?' .'+el.getAttribute('class').trim().split(/\\s+/).join('.'):'')+' — '+Math.round(r.width)+' × '+Math.round(r.height)+' px');},true);for(const method of ['log','warn','error']){const old=console[method].bind(console);console[method]=(...args)=>{old(...args);send(method,args.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch{return String(x)}}).join(' '))}}}try{const doc=new DOMParser().parseFromString(p.html,'text/html');document.title=doc.title||'Website preview';for(const node of doc.querySelectorAll('script,base,meta[http-equiv]'))node.remove();const resolvedCSS=(${media.installPreviewAssets.toString()})(doc,p.css,p.assets,${json(media.references(payload.assets))});document.body.replaceChildren(...Array.from(doc.body.childNodes));const style=document.createElement('style');style.textContent=resolvedCSS;document.head.append(style);if(token!==null&&p.library){const fit=document.createElement('style');fit.textContent='#app{max-width:min(100%,720px,max(100px,calc(100vh - 100px)));}';document.head.append(fit);}if(p.library){const lib=document.createElement('script');lib.textContent=p.library;document.body.append(lib);if(!window.Phaser||Phaser.VERSION!=='3.90.0')throw Error('Phaser 3.90.0 did not initialize.');send('library','Phaser '+Phaser.VERSION+' initialized. Waiting for game canvas.');}const script=document.createElement('script');script.textContent=p.js;document.body.append(script);if(p.library){const start=Date.now();const poll=()=>{if(document.querySelector('canvas')?.width>0){requestAnimationFrame(()=>send('ready','Phaser game canvas created.'));}else if(Date.now()-start>8000){send('error','Phaser loaded but no game canvas was created. Check the console and run Test Phaser engine.');}else setTimeout(poll,100);};poll();}else send('ready','Preview initialized.')}catch(e){send('error',String(e));}})();\n<\/script></body></html>`;}
-function run(){
+async function run(){
+  if(isSavedPoll()){
+    clearTimeout(timer);status('');
+    try{
+      const {d,keep}=PollProject.parse(files()['app.py']);
+      await tally.run(d,keep);
+    }catch(e){$('route-state').textContent=e.message;}
+    return;
+  }
   if(isFlask()){clearTimeout(timer);status('');GreetingLab.run(files()['app.py'],isPoll());return;}
   runGeneration++;clearTimeout(timer);clearTimeout(bootTimer);clear();if(isPhaser()&&!runtime.source){$('framehost').textContent='Load the approved Phaser library to start the game preview.';status('Phaser library required. Open Phaser library & diagnostics below the preview.');return;}let compiled;try{compiled=compile();log(isJavaScript()?'Running HTML, CSS and JavaScript.':'TypeScript '+ts.version+' — transpiled successfully (syntax check only).');}catch(e){log(e.message);status('Compilation failed; previous preview retained.');setDebug(true);return;}startPreview(compiled);}
 function startPreview(compiled, diagnostic=false){setInspector(false);clearTimeout(bootTimer);if(frame)frame.remove();previewFailed=false;runToken=crypto.getRandomValues(new Uint32Array(4)).join('-');frame=document.createElement('iframe');frame.title=diagnostic?'Phaser engine diagnostic':'Learner game preview';frame.setAttribute('sandbox','allow-scripts');frame.srcdoc=makePage(compiled,runToken);$('framehost').replaceChildren(frame);status(diagnostic?'Testing Phaser without changing your code…':'Starting preview…');bootTimer=setTimeout(()=>{if(!previewFailed){status('Preview did not confirm startup. Inspect console; try Test Phaser engine.');log('No preview-ready signal within 12 seconds.');}},12000);}
@@ -84,10 +124,15 @@ $('run').onclick=run;$('stop').onclick=stop;$('clear').onclick=clear;$('focus').
   if(!isFlask()||state.lesson<lessons.length-1)return select(state.lesson+1);
   $('finish-title').textContent=isPoll()?'What does the poll remember?':'One function, many greetings';
   $('exit-question').textContent=isPoll()?'Which request adds a vote? Explain why Run keeps the tally but Stop clears it.':'Can you greet Ari without changing the code? Explain why /hello/Ari and /hello/Jo reach the same function.';
-  $('next-flask').hidden=isPoll();
+  $('next-flask').hidden=isSavedPoll();
+  $('next-flask').textContent=isPoll()?'Try saving votes →':'Explore the museum poll →';
+  if(isSavedPoll()){
+    $('finish-title').textContent='What travels with your design?';
+    $('exit-question').textContent='Why can this browser remember votes while a new design starts at zero? Close this window to download your design for Pro.';
+  }
   $('finish-guide').showModal();
 };
-$('next-flask').onclick=()=>{$('finish-guide').close();outline(MuseumPoll.profile);};
+$('next-flask').onclick=()=>{$('finish-guide').close();outline(isPoll()?savedPoll:MuseumPoll.profile);};
 $('return-guide').onclick=()=>$('finish-guide').close();
 $('finish-save').onclick=()=>{$('finish-guide').close();$('save').click();};
 $('previous').onclick=()=>select(state.lesson-1);
@@ -96,10 +141,10 @@ $('restart-tutorial').onclick=()=>{if(isFree()||!confirm('Restart this tutorial 
 $('tested').onchange=()=>{state.tested[state.lesson]=$('tested').checked;render();status(autoGuide?'Self-check updated in the tutorial draft.':'Self-check updated. Save locally to keep your changes.');};
 $('project-name').oninput=()=>{state.name=$('project-name').value;const saved=persist();status(saved?'Tutorial progress saved in this browser.':'Unsaved changes — use Save to keep this project.');};
 $('save').onclick=()=>{try{const safe=normalize(state);localStorage.setItem(savedPrefix+safe.id,JSON.stringify(safe));state=safe;$('project-name').value=state.name;baseline=JSON.stringify(state);persist();listSaved();status('Saved in this browser: '+state.name+'.');}catch(e){status('Save failed: '+e.message+'. Download project instead.');}};
-$('saved-project').onchange=()=>{const id=$('saved-project').value;$('saved-project').value='';if(!id)return;const next=namedProjects().find(p=>p.id===id);if(!next){status('Saved project not found.');return;}if(!canLeave())return;const p=profiles.find(x=>x.id===next.projectId);tutorialsOpen=p!==blankProfile;setProject(p,next);syncLayout();$('web-project-menu').open=false;status('Opened '+state.name+'.');};
+$('saved-project').onchange=async()=>{const id=$('saved-project').value;$('saved-project').value='';if(!id)return;const next=namedProjects().find(p=>p.id===id);if(!next){status('Saved project not found.');return;}const p=profiles.find(x=>x.id===next.projectId);if(isSavedPoll(p)&&!await prepareTally())return;if(!canLeave())return;tutorialsOpen=p!==blankProfile;setProject(p,next);syncLayout();$('web-project-menu').open=false;status('Opened '+state.name+'.');};
 $('download-project').onclick=()=>{try{const safe=normalize(state),data=JSON.stringify(safe);if(new TextEncoder().encode(data).length>4000000)throw Error('Backup exceeds 4 MB. Remove assets or shorten source.');download(filename(safe.name)+'.cedweb.json',data,'application/json');status('Project backup downloaded.');}catch(e){status('Download failed: '+e.message);}};
 $('open').onclick=()=>$('file').click();
-$('file').onchange=async()=>{const f=$('file').files[0];try{if(!f)return;if(f.size>4000000)throw Error('Choose a valid project JSON smaller than 4 MB.');const raw=JSON.parse(await f.text()),p=profiles.find(x=>x.id===raw?.projectId)||(raw?.version===1?profiles[1]:null);const next=p&&migrate(raw,p);if(!next)throw Error('This file is not a supported Web Studio project.');if(!canLeave())return;next.id=crypto.randomUUID();tutorialsOpen=p!==blankProfile;setProject(p,next,false,false);syncLayout();status('Imported '+state.name+'. Save locally to keep this copy.');}catch(e){status('Import failed: '+e.message);}finally{$('file').value='';}};
+$('file').onchange=async()=>{const f=$('file').files[0];try{if(!f)return;if(f.size>4000000)throw Error('Choose a valid project JSON smaller than 4 MB.');const raw=JSON.parse(await f.text()),p=profiles.find(x=>x.id===raw?.projectId)||(raw?.version===1?profiles[1]:null);const next=p&&migrate(raw,p);if(!next)throw Error('This file is not a supported Web Studio project.');if(isSavedPoll(p)&&!await prepareTally())return;if(!canLeave())return;next.id=crypto.randomUUID();tutorialsOpen=p!==blankProfile;setProject(p,next,false,false);syncLayout();status('Imported '+state.name+'. Save locally to keep this copy.');}catch(e){status('Import failed: '+e.message);}finally{$('file').value='';}};
 $('export').onclick=()=>{if(isFlask()){$('download-source-zip').click();return;}$('web-project-menu').open=false;$('share-online-option').hidden=location.origin!=='https://studio.codingeveryday.com';$('share-download-status').textContent='';$('share-options').showModal();};
 $('close-share').onclick=()=>$('share-options').close();
 $('share-download').onclick=()=>{try{const p=compile();download(filename(state.name)+'.html',makePage(p),'text/html');$('share-download-status').textContent='HTML downloaded. Open it in your browser or send the file to someone else.';status('Exported independent HTML file'+(isPhaser()?' with Phaser 3.90.0 included':'')+'. Test it before publishing.');}catch(e){log(e.message);$('share-download-status').textContent='Export failed. '+e.message;status('Export failed. Fix compilation errors first.');}};
@@ -107,10 +152,10 @@ $('auto').onchange=()=>{clearTimeout(timer);if($('auto').checked)timer=setTimeou
 $('reflection').oninput=()=>{state.notes[state.lesson]=$('reflection').value.slice(0,10000);persist();};
 const emptyAssets=Object.freeze({});
 const assetPicker=STUDIO_WEB_PICKER.setup({current:()=>state.assets||emptyAssets,add(path,data){state.assets=media.normalize({...state.assets,[path]:data});persist();status('Added '+media.references(state.assets)[path]+'. Select its thumbnail for code examples.');},remove(path){const next={...state.assets};delete next[path];state.assets=next;persist();status('Image removed. Run to refresh your preview.');},status});
-$('download-source-zip').onclick=()=>{try{const safe=normalize(state),items=Object.entries(safe.files);if(isFlask())(isPoll()?MuseumPoll:GreetingLab).settings(safe.files['app.py'],'/');for(const [path,data] of Object.entries(safe.assets||{}))items.push([path,Uint8Array.from(atob(data.slice(22)),c=>c.charCodeAt(0))]);if(Object.keys(safe.assets||{}).length){
+$('download-source-zip').onclick=()=>{try{const safe=normalize(state),items=Object.entries(safe.files);if(isSavedPoll())PollProject.parse(safe.files['app.py']);else if(isFlask())(isPoll()?MuseumPoll:GreetingLab).settings(safe.files['app.py'],'/');for(const [path,data] of Object.entries(safe.assets||{}))items.push([path,Uint8Array.from(atob(data.slice(22)),c=>c.charCodeAt(0))]);if(Object.keys(safe.assets||{}).length){
   const refs=media.references(safe.assets);
   items.push(['IMAGE-PATHS.txt','Web Studio short names and original PNG paths\n\n'+Object.entries(refs).map(([path,name])=>name+'  =  '+path).join('\n')+'\n']);
-}items.push(['ASSET-CREDITS.txt',assetPicker.credits],['README.txt',isFlask()?'Guided Flask project. The museum poll keeps totals in one running process. Stop clears them. In an environment with Flask 3.1.2 installed, use flask --app app run for local development. Use the Studio JSON backup to restore the guide.':'Source archive from CodingEveryday Web Studio. Files are the learner’s exact source, not a compiled website. In Studio and Download HTML, short image names and full paths work. For hosting the separate files, replace short names with the PNG paths in IMAGE-PATHS.txt in HTML, CSS and JavaScript. Replace assetURL("assets/...png") with the quoted path itself. TypeScript projects need compilation and the approved Phaser runtime if used. Use Download HTML for a runnable independent export.']);download(filename(safe.name)+'-source.zip',media.zipFiles(items),'application/zip');status('Source files and selected assets downloaded.');}catch(e){status('Source export failed: '+e.message);}};
+}items.push(['ASSET-CREDITS.txt',assetPicker.credits],['README.txt',isFlask()?'Guided Flask project. Levels 4–7 count in memory. Level 8 with KEEP_VOTES enabled writes votes.json. Run each app in its own folder. Exported projects exclude the tally. In an environment with Flask 3.1.2 installed, use flask --app app run for local development. Use the Studio JSON backup to restore the guide.':'Source archive from CodingEveryday Web Studio. Files are the learner’s exact source, not a compiled website. In Studio and Download HTML, short image names and full paths work. For hosting the separate files, replace short names with the PNG paths in IMAGE-PATHS.txt in HTML, CSS and JavaScript. Replace assetURL("assets/...png") with the quoted path itself. TypeScript projects need compilation and the approved Phaser runtime if used. Use Download HTML for a runnable independent export.']);download(filename(safe.name)+'-source.zip',media.zipFiles(items),'application/zip');status('Source files and selected assets downloaded.');}catch(e){status('Source export failed: '+e.message);}};
 function setupProject(){
   assetPicker.renderProject();
   $('projectTitle').textContent=project.title;$('project-name').value=state.name;
@@ -127,7 +172,7 @@ function setupProject(){
   phoneGuide=compact.matches&&tutorialsOpen;
   $('route-panel').hidden=!flask;
   $('route').value='/';
-  $('route').readOnly=isPoll();
+  $('route').readOnly=isPoll()||isSavedPoll();
   $('auto').disabled=flask;
   document.querySelector('.auto').hidden=flask;
   document.querySelector('.palette').hidden=flask;
@@ -141,7 +186,7 @@ function setupProject(){
   $('export').textContent=flask?'Source ZIP':'Share';
   $('export').title=flask?'Download Python source. Use Local files for an editable Studio backup.':'Share your website';
   if(flask){
-    status(isPoll()?'Museum poll · Run to open the form. Use the edits in the guide.':'Flask guide · Edit the greeting or turn on the two routes. Run checks your changes.');
+    status(isSavedPoll()?'Save a tally · Use fictional examples. Only this browser can restore your counts.':isPoll()?'Museum poll · Run to open the form. Use the edits in the guide.':'Flask guide · Edit the greeting or turn on the two routes. Run checks your changes.');
     $('framehost').textContent='Choose Run to start Python and Flask (about 13 MB on first use).';
     $('file-note').textContent=isPoll()?'Guided edits only. Use Show exact changes for each level.':'Guided edits only. Change the greeting or activate the two routes.';
     $('preview-note').replaceChildren('Flask runs locally. Use Local files → Download backup to keep your progress. ');
@@ -187,7 +232,9 @@ const pollCategory = {
   goals:['Let the route accept a form submission.', 'Connect a menu choice to request.form.',
          'Put the chosen exhibit into a Jinja template.', 'Keep a running tally in a Python dictionary.']
 };
-const categoryFor=p=>isPoll(p)?pollCategory:menu.find(c=>c.profile===p);
+const saveCategory={profile:savedPoll,title:'Flask',project:'Save a tally',practice:1,challenge:1,
+  goals:['Save a tally locally and take your design to Web Studio Pro.']};
+const categoryFor=p=>isSavedPoll(p)?saveCategory:isPoll(p)?pollCategory:menu.find(c=>c.profile===p);
 let phoneGuide=false;
 function guideDraft(p){
   return p===project ? state : recover(p);
@@ -199,7 +246,9 @@ function part(parent,tag,label,style){
   parent.append(el);
   return el;
 }
+let pickerViewId=0;
 function pickerView(title,intro,details){
+  pickerViewId++;
   $('learn-title').textContent=title;
   $('learn-intro').textContent=intro;
   $('learn-cards').hidden=details;
@@ -240,7 +289,11 @@ function focusGuide(){
   syncLayout();
   $('guided-content').focus({preventScroll:true});
 }
-function startGuide(p,index,separate=false){
+async function startGuide(p,index,separate=false){
+  if(isSavedPoll(p)){
+    const view=pickerViewId;
+    if(!await prepareTally() || !picker.open || view!==pickerViewId)return;
+  }
   if(p===project && !separate){
     picker.close();
     if(index!==undefined)select(index);
@@ -267,6 +320,7 @@ function outline(p){
   const category=categoryFor(p);
   $('flask-projects').hidden=!isFlask(p);
   $('greeting-levels').setAttribute('aria-pressed',String(p===GreetingLab.profile));
+  $('save-level').setAttribute('aria-pressed',String(isSavedPoll(p)));
   $('poll-levels').setAttribute('aria-pressed',String(isPoll(p)));
   const draft=guideDraft(p);
   const index=draft?.lesson;
@@ -300,7 +354,7 @@ function outline(p){
   };
   separate.onchange();
   if(!draft)$('level-hint').textContent='Choose any level to open its starter code.';
-  const info=isFlask(p)?'Two projects with separate drafts. Run loads Python and Flask (about 13 MB) the first time.':category.project+' · '+p.lessons.length+' levels';
+  const info=isFlask(p)?'Each project keeps a separate draft. Run loads Python and Flask (about 13 MB) the first time.':category.project+' · '+p.lessons.length+' levels';
   pickerView(category.title,info,true);
   nav.scrollTop=0;
   if(index!==undefined)nav.children[index].scrollIntoView({block:'nearest'});
@@ -318,13 +372,22 @@ function toggleGuide(){
   $('toggle-tutorials').focus();
 }
 $('greeting-levels').onclick=()=>outline(GreetingLab.profile);
+$('save-level').onclick=()=>outline(savedPoll);
+$('send-design').onclick=()=>{
+  if(!isSavedPoll())return;
+  try{
+    const {d}=PollProject.parse(files()['app.py']);
+    download('my-design.poll.json',JSON.stringify(d,null,2),'application/json');
+    status('Open my-design.poll.json in the Pro poll builder. Your votes and notes stay here.');
+  }catch(e){status(e.message);}
+};
 $('poll-levels').onclick=()=>outline(MuseumPoll.profile);
 $('close-picker').onclick=()=>picker.close();
 $('browse-lessons').onclick=browse;
 $('show-steps').onclick=()=>outline(project);
 $('current-step').onclick=focusGuide;
 $('find-edit').onclick=()=>{
-  if(!isPoll())return;
+  if(!isPoll()&&!isSavedPoll())return;
   if(compact.matches || viewMode==='preview')setView('code');
   const editor=$('code'), lines=editor.value.split('\n');
   const line=Math.min(lessons[state.lesson].editLine,lines.length-1);

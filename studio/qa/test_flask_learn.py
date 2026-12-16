@@ -114,7 +114,7 @@ try:
         def restored():
             expect(code).to_have_value(source)
             expect(page.locator('#tested')).to_be_checked()
-            expect(page.locator('#progress')).to_have_text('Level 3 of 7')
+            expect(page.locator('#progress')).to_have_text('Level 3 of 8')
             expect(page.locator('#reflection')).to_have_value('The address chooses the function.')
             assert requests==loaded
         restored()

@@ -124,3 +124,10 @@
 
 #find-edit { color:#135680; border-color:#accbdc; background:#edf6ff; font-weight:650; padding:5px 10px }
 #find-edit:hover { background:#dbeeff }
+
+#poll-handoff { border-top:1px solid #d3e0eb; margin:15px 0; padding:0 0 10px }
+#poll-handoff a { display:block; color:#125788; margin-top:10px; font-weight:650 }
+#send-design { color:white; background:#086158; border:0 }
+.poll-preview button.clear-votes { background:white; color:#165384; border-color:#b3c8d9; font-size:13px }
+.poll-preview li { overflow-wrap:anywhere }
+@media(max-width:530px){ #flask-projects {flex-direction:column} #flask-projects button {text-align:left} }
