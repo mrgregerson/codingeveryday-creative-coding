@@ -72,7 +72,7 @@ const museumTasks=[
     "JS",
     "How does a database row become part of the page?",
     "In showResults, replace #display with #results in querySelector. This connects the query rows to the ordered list you created in step 2.",
-    "function showResults(rows) {\n  const list = document.querySelector('#results');\n  list.replaceChildren();\n  for (const [name, total] of rows) {\n    const item = document.createElement('li');\n    item.textContent = name + ' · ' + total;\n    list.append(item);\n  }\n}\nshowResults(resultRows);",
+    "function showResults(rows) {\n  const list = document.querySelector('#results');\n  if (!list) return;\n  list.replaceChildren();\n  for (const [name, total] of rows) {\n    const item = document.createElement('li');\n    item.textContent = name + ' · ' + total;\n    list.append(item);\n  }\n}\nshowResults(resultRows);",
     "Each query row now appears as a list item in the page.",
     "#display",
     "#results"
@@ -206,7 +206,8 @@ function museumCheck(facts){
  else if(i>=5&&(facts.items.length!==rows.length||!rows.every(([name,count],j)=>facts.items[j]===name+' · '+count)))problem='Connect #results to the query. Check the name and count on each line.';
  else if(i>=6&&(!/\bORDER\s+BY\s+total\s+DESC\b/i.test(sql)||rows.some((r,j)=>j&&r[1]>rows[j-1][1])))problem='Sort with ORDER BY total DESC so the highest count appears first.';
  else if(i>=7&&!facts.ballot)problem='Check the ballot. Robotics needs value="3".';
- else if(i>=8&&museumVote!==(i===8?1:3))problem=museumVote>(i===8?1:3)?'Reset votes and try again.':'Vote for Robotics '+(i===8?'once.':(3-museumVote)+' more time(s).');
+ else if(i===8&&files()['script.js'].includes("addEventListener('change'"))problem="The Vote button needs a click listener. Change 'change' to 'click'.";
+ else if(i>=8&&museumVote!==(i===8?1:3))problem=museumVote>(i===8?1:3)?'Reset votes and try again.':'Vote for Robotics '+(i===8?'once.':(3-museumVote)+(museumVote===2?' more time.':' more times.'));
  state.tested[i]=!problem;
  museumGate(problem);persist();
 }
