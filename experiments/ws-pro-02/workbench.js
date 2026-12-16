@@ -49,9 +49,34 @@ let expandedPreview=null;
 function syncExpandPreview(){const b=$('preview-expand');b.textContent=expandedPreview?'Restore workspace':'Expand preview';b.setAttribute('aria-pressed',String(!!expandedPreview))}
 $('preview-expand').onclick=()=>{if(expandedPreview){const old=expandedPreview;expandedPreview=null;({view,sidebar,bottom}=old)}else{expandedPreview={view,sidebar,bottom};view='preview';sidebar=false;bottom=false}syncExpandPreview();applyLayout()};
 const preview=createPreview($('preview-host'),(kind,message,location=null,page=null)=>{if(runtimeLogs.length<LOG_LIMIT)runtimeLogs.push({kind,message,location,page});if(kind==='error'){runtimeError=true;previewState='error';$('preview-status').textContent='Runtime error — see Console';panel='console';bottom=true;applyLayout()}else if(kind==='ready'){inspectReady=true;syncInspector()}if(kind==='ready'&&!runtimeError){previewState='ready';$('preview-status').textContent='Preview running · press Run to refresh'}else if(kind==='warn'&&(message.startsWith('No ready signal')||message.startsWith('Missing or unsupported local page')))$('preview-status').textContent=message;if(panel==='console'||panel==='inspector'&&kind==='ready')renderPanel()},({route,canBack,canForward})=>{previewRoute=route;applyDevice();$('preview-path').textContent=route?route.path+(route.fragment?'#'+route.fragment:''):'No page running';$('preview-path').title=$('preview-path').textContent;$('preview-back').disabled=!canBack;$('preview-forward').disabled=!canForward;$('preview-home').disabled=!route;inspectReady=false;syncInspector();if(route){runtimeError=false;previewState='starting';$('preview-status').textContent='Starting '+route.path+'…'}},(info,enabled)=>{inspection=info;inspectEnabled=enabled;syncInspector();if(panel==='inspector')renderPanel()});
+// Only the lesson's Run action starts SQLite. Never evaluate project JavaScript here.
+let cancelMuseum=null;
+async function museumPreview(source,sql){
+ const marker='/* SQLite rows */ null';
+ if(!sql?.trim()) throw Error('Open report.sql and enter a SELECT query.');
+ if(!source['report.js']?.includes(marker)) throw Error('Restore the SQLite rows marker in report.js to show live results.');
+ const rows=await new Promise((resolve,reject)=>{
+   const worker=new Worker('./museum-sqlite/results/practice.js');
+   const finish=(error,value)=>{
+     clearTimeout(timer);
+     worker.terminate();
+     cancelMuseum=null;
+     if(error)reject(new Error(error));else resolve(value);
+   };
+   const timer=setTimeout(()=>finish('SQLite timed out. Simplify the query and run again.'),12000);
+   cancelMuseum=()=>finish('SQLite stopped.');
+   worker.onerror=()=>finish('Could not start SQLite. Reload the preview and retry.');
+   worker.onmessage=({data})=>finish(data.error?'SQLite: '+data.error:null,data.rows);
+   worker.postMessage({sql});
+ });
+ if(rows.length>50 || rows.some(row=>row.length!==2 || typeof row[0]!=='string' || !Number.isSafeInteger(row[1]) || row[1]<0))
+   throw Error('Return up to 50 exhibit names and nonnegative whole vote counts, in that order.');
+ const json=JSON.stringify(rows).replaceAll('<','\\u003c');
+ return {...source,'report.js':source['report.js'].replace(marker,()=>json)};
+}
 let runGeneration=0;
-async function runPreview(page=previewRoute?.path||'index.html'){const generation=++runGeneration;runtimeLogs=[];runtimeError=false;previewState='starting';if(view==='code')setView('split');$('preview-status').textContent='Starting preview…';try{const source=allSource();runSource=source;if(!Object.hasOwn(source,page))page='index.html';const media=Object.fromEntries(assets),runtime=usesPhaser(source)?await loadManagedPhaser():null;if(generation!==runGeneration)return;preview.run(source,page,media,runtime);note('Started '+page+' preview.')}catch(e){if(generation!==runGeneration)return;preview.stop();runtimeError=true;previewState='error';runtimeLogs.push({kind:'error',message:e.message});$('preview-status').textContent=e.message;panel='console';bottom=true;applyLayout()}renderPanel()}
-function stopPreview(){runGeneration++;preview.stop();previewState='stopped';$('preview-status').textContent='Preview stopped. Press Run to restart.';$('preview-host').append(text('p','Preview stopped.'));note('Stopped website preview.');if(panel==='console')renderPanel()}
+async function runPreview(page=previewRoute?.path||'index.html'){const generation=++runGeneration;cancelMuseum?.();runtimeLogs=[];runtimeError=false;previewState='starting';if(view==='code')setView('split');$('preview-status').textContent='Starting preview…';try{const source=allSource();runSource=source;if(!Object.hasOwn(source,page))page='index.html';const media=Object.fromEntries(assets),runtime=usesPhaser(source)?await loadManagedPhaser():null;if(generation!==runGeneration)return;const output=learnId==='museum'?await museumPreview(source,source[tree.entries().find(n=>n.id===learnTargets['read-results'])?.path]):source;if(generation!==runGeneration)return;preview.run(output,page,media,runtime);note('Started '+page+' preview.')}catch(e){if(generation!==runGeneration)return;preview.stop();runtimeError=true;previewState='error';runtimeLogs.push({kind:'error',message:e.message});$('preview-status').textContent=e.message;panel='console';bottom=true;applyLayout()}renderPanel()}
+function stopPreview(){runGeneration++;cancelMuseum?.();preview.stop();previewState='stopped';$('preview-status').textContent='Preview stopped. Press Run to restart.';$('preview-host').append(text('p','Preview stopped.'));note('Stopped website preview.');if(panel==='console')renderPanel()}
 
 function persistLayout(){try{localStorage.setItem('ced.wspro.layout.v1',JSON.stringify({theme,view:expandedPreview?.view??view,sidebar:expandedPreview?.sidebar??sidebar,bottom:expandedPreview?.bottom??bottom,font,draftEnabled,deviceMode,customWidth,previewZoom,wordWrap,showWelcome:showWelcomeOnStartup}))}catch{}}
 function button(label,handler,cls=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.addEventListener('click',handler);return b}
@@ -78,7 +103,7 @@ function renderSidebar(){const host=$('sidebar-content');$('sidebar-title').text
 
 async function openLearnSample(id,solution=false){
  if(busy)return;busy=true;
- try{const project=buildLearnProject(id,solution);await verifyProjectImages(project);if(!canDiscard())return;clearProjectMessage();const lesson=LEARN_SAMPLES.find(s=>s.id===id);const learning=startLearning(id,solution,solution?lesson.solutionSteps:lesson.steps,project.entries);loadProject({...project,version:4,learning},null,null);baseline='';updateDirty();activity='learn';if(expandedPreview){expandedPreview=null;syncExpandPreview()}sidebar=true;view='split';renderSidebar();applyLayout();scrollToActiveLearn();$('project-message').textContent='Sample opened as an editable unsaved copy. Run when ready; Save As to keep your work.';note('Opened Learn sample: '+name)}
+ try{const project=buildLearnProject(id,solution);await verifyProjectImages(project);if(!canDiscard())return;clearProjectMessage();const lesson=LEARN_SAMPLES.find(s=>s.id===id);const learning=startLearning(id,solution,solution?lesson.solutionSteps:lesson.steps,project.entries);loadProject({...project,version:4,learning},null,null);baseline='';updateDirty();activity='learn';if(expandedPreview){expandedPreview=null;syncExpandPreview()}sidebar=true;view='split';renderSidebar();applyLayout();scrollToActiveLearn();$('project-message').textContent='Sample opened as an editable unsaved copy. Run when ready; Save As to keep your work.';note('Opened Learn sample: '+name);if(id==='museum'){showFile('report.sql');$('project-message').textContent='Museum Picks · Edit report.sql and press Run. Save As keeps a copy in Pro.';await runPreview()}}
  catch(e){projectError(e)}finally{busy=false}
 }
 function scrollToActiveLearn(){requestAnimationFrame(()=>{if(activity!=='learn'||!sidebar)return;const host=$('sidebar-content'),guide=host.querySelector('.learn-guide');if(guide){$('sidebar').scrollTop=0;host.scrollTop=0}})}
@@ -107,12 +132,6 @@ async function openFlaskLesson(event){
   $(welcomeActive?'welcome-message':'project-message').textContent='Could not open the lesson. Reconnect and reload.';
  }finally{trigger.disabled=false}
 }
-function sqliteResultsLink(style){
- const a=document.createElement('a');
- a.href='./museum-sqlite/results/';a.target='_blank';a.rel='noopener';
- a.className=style;a.textContent='Museum Picks · SQLite results ↗';
- return a;
-}
 function pollBuilderLink(style){
  const a=document.createElement('a');
  a.href='./flask-lab/poll.html';a.target='_blank';a.rel='noopener';
@@ -122,7 +141,7 @@ function pollBuilderLink(style){
 function renderLearn(host){
  const lab=document.createElement('section');lab.className='flask-entry';
  lab.append(text('small','MINI LESSON · 5 MIN'),text('h3','Intro to Flask'),text('p','Try a Python web app. Predict what happens when a museum changes its ticket limit.'),button('Open Flask Lab',openFlaskLesson,'flask-open'));
- lab.append(pollBuilderLink('poll-link'),sqliteResultsLink('poll-link'));
+ lab.append(pollBuilderLink('poll-link'));
  host.append(lab);
 
  host.append(text('h3','SAMPLE PROJECTS'),text('p','Explore a working website, follow the guided activities and make it your own. Each sample opens as a new editable copy. Save your current work before switching.'));
@@ -149,7 +168,7 @@ function renderLearn(host){
  const next=button('Next',event=>{if(busy)return;learnStep++;updateDirty();refreshLearnAfterAction(event,'navigate')});next.disabled=learnStep>=steps.length-1;
  const mark=button(learnCompleted.has(learnStep)?'Uncheck step':'Mark step checked',event=>{if(busy)return;if(learnCompleted.has(learnStep))learnCompleted.delete(learnStep);else learnCompleted.add(learnStep);updateDirty();refreshLearnAfterAction(event,'mark')});mark.dataset.learnControl='mark';
  actions.append(open,button('Run website',()=>runPreview()));guide.append(actions);section('Reflect',instruction.reflect,'reflect');if(instruction.extend)section('Extend your learning',instruction.extend,'extend');const navigation=document.createElement('div');navigation.className='learn-actions learn-navigation';navigation.append(prev,next,mark);guide.append(navigation,text('small','Step checks are self-reported, not grades. Save to preserve your place and checked activities. JSON project backups and recovery include learning progress; website ZIP files contain source only.'));
- if(learnStep===steps.length-1||learnCompleted.size===steps.length){const compare=document.createElement('div');compare.className='learn-comparison';const link=document.createElement('a');link.className='learn-comparison-link';link.href='./learn-completed.html?lesson='+encodeURIComponent(lesson.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View completed example ↗';compare.append(text('h4','Compare your work'),text('p','See one possible finished result, with its source and running preview. Opens in a new read-only tab; your project stays unchanged.'),link);guide.append(compare)}
+ if(learnId!=='museum'&&(learnStep===steps.length-1||learnCompleted.size===steps.length)){const compare=document.createElement('div');compare.className='learn-comparison';const link=document.createElement('a');link.className='learn-comparison-link';link.href='./learn-completed.html?lesson='+encodeURIComponent(lesson.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='View completed example ↗';compare.append(text('h4','Compare your work'),text('p','See one possible finished result, with its source and running preview. Opens in a new read-only tab; your project stays unchanged.'),link);guide.append(compare)}
 
  host.prepend(guide);
  }
@@ -390,11 +409,11 @@ function applyWelcomePreset(preset){if(busy)return;if(expandedPreview){expandedP
 function initWelcome(){
  const lab=button('Intro to Flask · Museum tickets · 5 min',openFlaskLesson,'welcome-link');
  lab.id='flask-launch';
- $('welcome-lessons').before(lab,pollBuilderLink('welcome-link poll-link'),sqliteResultsLink('welcome-link poll-link'));
+ $('welcome-lessons').before(lab,pollBuilderLink('welcome-link poll-link'));
  $('welcome-close').onclick=()=>hideWelcome(true);$('welcome-continue').onclick=()=>hideWelcome(true);$('welcome-startup').onchange=e=>setWelcomePreference(e.target.checked);
  $('welcome-templates-toggle').onclick=()=>{const h=$('welcome-templates');h.hidden=!h.hidden;$('welcome-templates-toggle').setAttribute('aria-expanded',String(!h.hidden))};
  for(const [id,label] of templates)$('welcome-templates').append(button(label,()=>openWelcomeTemplate(id,label)));
- for(const lesson of LEARN_SAMPLES.slice(0,6)){const b=button('',()=>openLearnSample(lesson.id));const level=text('span',lesson.level),desc=text('span',lesson.level+' · '+lesson.description);level.className='welcome-level';level.setAttribute('aria-hidden','true');desc.className='welcome-description';b.title=lesson.description;b.append(text('strong',lesson.title),level,desc);$('welcome-lessons').append(b)}
+ for(const lesson of [LEARN_SAMPLES.find(s=>s.id==='museum'), ...LEARN_SAMPLES.slice(0,6)]){const b=button('',()=>openLearnSample(lesson.id));const level=text('span',lesson.level),desc=text('span',lesson.level+' · '+lesson.description);level.className='welcome-level';level.setAttribute('aria-hidden','true');desc.className='welcome-description';b.title=lesson.description;b.append(text('strong',lesson.title),level,desc);$('welcome-lessons').append(b)}
  for(const b of document.querySelectorAll('[data-launch]'))b.onclick=()=>b.dataset.launch==='recovery'?openRecovery(b):b.dataset.launch==='openproject'?openProjects(b):b.dataset.launch==='help'?openScopeHelp(b):commands[b.dataset.launch]();
  for(const b of document.querySelectorAll('[data-preset]'))b.onclick=()=>applyWelcomePreset(b.dataset.preset);
 }

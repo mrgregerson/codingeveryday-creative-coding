@@ -1,6 +1,30 @@
 // Original instructional scaffolding, keyed to stable learning activity IDs.
 // These are prompts and observable outcomes, not automatic grading or answer keys.
 const content={
+ museum:{
+  "read-results": [
+    "Read a SQLite report in the preview.",
+    "Which exhibit has no votes?",
+    "The preview starts with three exhibits. Look at report.sql and find LEFT JOIN. Press Run to refresh the report.",
+    "Fossils has two votes, Space has one and Robotics has zero.",
+    "Why would staff still want to see Robotics?"
+  ],
+  "compare-joins": [
+    "Compare two ways of matching the exhibits and votes tables.",
+    "What happens to an exhibit without a matching vote?",
+    "Replace LEFT JOIN with INNER JOIN in report.sql and press Run. Then undo the change and run again.",
+    "Robotics disappears with INNER JOIN. LEFT JOIN brings it back with zero votes.",
+    "Why did the number of exhibits change while the vote total stayed the same?"
+  ],
+  "sort-tally": [
+    "Use ORDER BY to sort the results.",
+    "Which exhibit will move to the top?",
+    "With LEFT JOIN restored, change DESC to ASC on the last line and press Run.",
+    "Robotics appears first, followed by Space and Fossils.",
+    "Which order helps staff see the least popular exhibit?",
+    "Save a Pro project to keep your edits. A standalone website ZIP uses the original sample tally."
+  ]
+},
   "club": {
     "explore-files": [
       "Distinguish content, appearance and behavior in a website.",
