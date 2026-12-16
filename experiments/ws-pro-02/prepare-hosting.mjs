@@ -26,3 +26,9 @@ await writeFile('dist/_headers',[
 await writeFile('dist/robots.txt','User-agent: *\nDisallow: /\n');
 await writeFile('dist/release.json',JSON.stringify({version:'WS-LANG-02K',verifiedBaseline:'05f7c68d44c58eeb94ec533f155c2156fe06e5b9',candidateParent:'05f7c68d44c58eeb94ec533f155c2156fe06e5b9',hostingCommit:process.env.CF_PAGES_COMMIT_SHA||process.env.GITHUB_SHA||null,developmentOnly:true},null,2)+'\n');
 console.log('Professional workbench hosting output prepared in dist; index.html opens full workbench.');
+
+// WS-SQL-01A: standalone preview only. No startup imports.
+await mkdir("dist/museum-sqlite",{recursive:true});
+for (const asset of ["app.js","index.html","LICENSE","results.sql","sql-wasm.js","starter.sql","worker.js","sql-wasm.wasm"]) {
+  await copyFile("museum-sqlite/"+asset, "dist/museum-sqlite/"+asset);
+}
